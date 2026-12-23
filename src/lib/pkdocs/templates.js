@@ -85,7 +85,7 @@ function contract(d,a='assets/'){
 <div class="deal"><img class="bar" src="${a}bar.png" alt=""><div class="st">
 <div><div class="lab">Price</div><div class="big">${rs(p.monthly)}</div><div class="sm">per month</div></div>
 <div><div class="lab">Setup</div><div class="big">${rs(p.setup)}</div><div class="sm">one time</div></div>
-<div><div class="lab">Included each month</div><div class="big">${inc}</div><div class="sm">${omni?(p.chats===null?'and WhatsApp chats':n(p.chats)+' chats'):'incoming calls'}</div></div>
+<div><div class="lab">Included each month</div><div class="big">${inc}</div>${omni?`<div class="big">${p.chats===null?'WhatsApp chats':n(p.chats)+' chats'}</div>`:'<div class="sm">incoming calls</div>'}</div>
 <div><div class="lab">Start date</div><div class="big" style="font-size:12.5pt;line-height:1.5">${v(d.start,'Date')}</div><div class="sm">month to month</div></div></div></div>
 <h2 style="display:flex;align-items:center;gap:2mm">What you get <span class="ch">${omni?p.channels.map(x=>`<img src="${a}${x}.png" alt="${x}">`).join(''):''}</span></h2>
 <div class="ticks">${p.includes.map(x=>`<div>${TICK}<span>${x}</span></div>`).join('')}</div>
