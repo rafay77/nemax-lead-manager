@@ -15,7 +15,7 @@ const PLANS={
  growth:{name:'Growth',type:'omni',monthly:13500,setup:8999,minutes:1000,chats:null,channels:['phone','whatsapp'],
   includes:[...VOICE,'AI replies on WhatsApp chats','One inbox, with human takeover'],
   excludes:['Live call transfer','Outgoing calls to leads','WhatsApp calls and voice notes','Instagram, Facebook, Shopify and courier'],extraMinute:15,extraReply:5},
- max:{name:'Max',type:'omni',monthly:28500,setup:0,minutes:2000,chats:5000,channels:['phone','whatsapp','instagram','facebook'],
+ max:{name:'Max',type:'omni',monthly:28500,setup:0,minutes:2000,chats:2000,channels:['phone','whatsapp','instagram','facebook'],
   includes:[...VOICE,'Live call transfer to your team','Calls your leads, follow-ups and campaigns','AI replies on WhatsApp, Instagram and Facebook','WhatsApp calls and voice notes','One inbox, with human takeover','Shopify and courier integrations'],
   excludes:[],extraMinute:15,extraReply:5}};
 
