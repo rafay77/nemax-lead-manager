@@ -33,6 +33,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       <div className="lm-doc-bar no-print">
         <span className={`tag ${inv.status === "paid" ? "tag-ok" : inv.status === "sent" ? "tag-ai" : ""}`}>{inv.status}{inv.paid_at ? ` ${dateOnly(inv.paid_at)}` : ""}</span>
         {!edit && <Link href={`/invoices/${inv.id}?edit=1`} className="btn btn-sec"><Icon name="edit" /> Edit</Link>}
+        <a href={`/invoices/${inv.id}/doc`} target="_blank" className="btn btn-pri"><Icon name="doc" /> Designed invoice (PDF)</a>
         <PrintButton />
         {status("sent", "Mark sent")}{status("paid", "Mark paid")}{status("void", "Void")}
       </div>

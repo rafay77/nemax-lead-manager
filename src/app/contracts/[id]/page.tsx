@@ -29,6 +29,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
       <div className="lm-doc-bar no-print">
         <span className={`tag ${k.status === "signed" ? "tag-ok" : k.status === "sent" ? "tag-ai" : ""}`}>{k.status}{k.signed_at ? ` ${dateOnly(k.signed_at)}` : ""}</span>
         {!edit && <Link href={`/contracts/${k.id}?edit=1`} className="btn btn-sec"><Icon name="edit" /> Edit text</Link>}
+        <a href={`/contracts/${k.id}/doc`} target="_blank" className="btn btn-pri"><Icon name="doc" /> Designed contract (PDF)</a>
         <PrintButton />
         {status("sent", "Mark sent")}{status("signed", "Mark signed")}{status("cancelled", "Cancel")}
       </div>
