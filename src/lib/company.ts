@@ -3,7 +3,7 @@ import { db } from "./supabase";
 
 export type Company = { name: string; address: string; email: string; phone: string; website: string; ntn: string };
 export const DEFAULT_COMPANY: Company = {
-  name: "Nemax AI Pvt. Ltd.", address: "Office 2, Javed Plaza, DHA 2, Islamabad", email: "cs@nemaxai.com", phone: "", website: "nemaxai.com", ntn: "",
+  name: "Nemax AI Pvt. Ltd.", address: "Office 2, Javed Plaza, DHA 1, Islamabad", email: "cs@nemaxai.com", phone: "", website: "nemaxai.com", ntn: "",
 };
 export async function getCompany(): Promise<Company> {
   const sb = await db();

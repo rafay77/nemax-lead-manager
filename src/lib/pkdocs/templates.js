@@ -5,7 +5,7 @@ const v=(x,label)=>x===null||x===undefined||x===''?`<span class="blank">${esc(la
 const n=x=>Number(x).toLocaleString('en-US');
 const rs=(x,label)=>x===null||x===undefined?v(null,label):x===0?'Free':'Rs '+n(x);
 
-const COMPANY={name:'Nemax AI',legalName:'Nemax AI Pvt. Ltd.',address:'Office 2, Javed Plaza, DHA 2, Islamabad',email:'cs@nemaxai.com',web:'nemaxai.com',
+const COMPANY={name:'Nemax AI',legalName:'Nemax AI Pvt. Ltd.',address:'Office 2, Javed Plaza, DHA 1, Islamabad',email:'cs@nemaxai.com',web:'nemaxai.com',
  signatory:'Muhammad Rafay Zulfiqar',role:'Founder and CEO',bank:{title:'NEMAX AI PVT LTD',bank:'UBL',iban:'PK79UNIL0109000400389662'}};
 
 const VOICE=['Answers every incoming call, 24/7','Urdu, Punjabi, Pashto, Sindhi and English','Books appointments and qualifies callers','Recordings, transcripts and call summaries','Local Pakistani phone number','Setup and updates done for you'];
@@ -26,7 +26,6 @@ body{font-family:"Google Sans Flex",Arial,sans-serif;color:#131515;font-size:9.4
 .in{position:relative;padding:11mm 15mm 0}
 .top{display:flex;justify-content:space-between;align-items:center}.wm{height:8.5mm;display:block}
 .ref{font-size:8.6pt;color:#5F6363;text-align:right;line-height:1.5}.ref b{color:#131515;font-weight:600}
-.smp{display:inline-block;border:1px solid #B8B8B8;border-radius:99px;padding:.2mm 2.4mm;font-size:7.6pt;color:#494D4D;margin-right:2mm}
 h1{font:500 27pt/1.2 "Stack Sans Headline",Arial,sans-serif;letter-spacing:-.02em;margin-top:9mm;display:flex;align-items:center;gap:2.4mm;white-space:nowrap}h1 img{height:1.2em;display:block}
 .sub{color:#5F6363;font-size:10.5pt;margin-top:1mm}
 h2{font:500 12.5pt/1.2 "Stack Sans Headline",Arial,sans-serif;margin:var(--g,7mm) 0 calc(var(--g,7mm)*.38)}
@@ -50,11 +49,10 @@ td:last-child,th:last-child{text-align:right}th{font-weight:600;font-size:8.6pt;
 .sig .row{display:flex;gap:3mm;align-items:flex-end;margin-top:3.4mm;font-size:9pt}.sig .row span{color:#5F6363;width:17mm;flex:none}.sig .row b{flex:1;border-bottom:1px solid #9A9EA1;font-weight:500;min-height:5mm;padding-bottom:.5mm}
 .foot{position:absolute;left:15mm;right:15mm;bottom:8mm;display:flex;justify-content:space-between;border-top:1px solid #ECECEE;padding-top:2.6mm;font-size:8pt;color:#5F6363}
 .tot{margin:3mm 0 0 auto;width:82mm}.tot div{display:flex;justify-content:space-between;padding:1.7mm 0}.tot .due{border-top:1px solid #131515;margin-top:1.5mm;padding-top:3mm;align-items:baseline}.tot .due b{font:500 20pt/1 "Stack Sans Headline",Arial,sans-serif;letter-spacing:-.02em}
-.inv td,.inv th{padding:3.2mm 2mm 3.2mm 0}.inv td:nth-child(n+2),.inv th:nth-child(n+2){text-align:right;padding-right:0;white-space:nowrap}.inv tr:last-child td{border-bottom:1px solid #ECECEE}.inv small{display:block;color:#5F6363;font-size:8.6pt}
-.kv div{display:flex;justify-content:space-between;gap:4mm;padding:1.1mm 0;font-size:9pt}.kv span:first-child{color:#5F6363}`;
+.inv td,.inv th{padding:3.2mm 2mm 3.2mm 0}.inv td:nth-child(n+2),.inv th:nth-child(n+2){text-align:right;padding-right:0;white-space:nowrap}.inv tr:last-child td{border-bottom:1px solid #ECECEE}.inv small{display:block;color:#5F6363;font-size:8.6pt}`;
 const FONT='<link href="https://fonts.googleapis.com/css2?family=Stack+Sans+Headline:wght@400;500;600&family=Google+Sans+Flex:wght@400;500;600&display=swap" rel="stylesheet">';
 const TICK='<svg viewBox="0 0 15 15"><circle cx="7.5" cy="7.5" r="7.5" fill="#3ACE15"/><path d="M3.55 6.89L5.36 10.28L11.45 4.72" stroke="#131515" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const top=(d,ref,a)=>`<div class="top"><img class="wm" src="${a}nemax-wordmark.webp" alt="Nemax AI"><div class="ref">${d.sample?'<span class="smp">Sample</span>':''}<b>${esc(ref)}</b><br>${v(d.date,'Date')}</div></div>`;
+const top=(d,ref,a)=>`<div class="top"><img class="wm" src="${a}nemax-wordmark.webp" alt="Nemax AI"><div class="ref"><b>${esc(ref)}</b><br>${v(d.date,'Date')}</div></div>`;
 const foot=(c,r)=>`<div class="foot"><span>${c.email} &nbsp;·&nbsp; ${c.web} &nbsp;·&nbsp; ${c.address}</span><span>${r}</span></div>`;
 const doc=(t,b)=>`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(t)}</title>${FONT}<style>${CSS}</style></head><body>${b}</body></html>`;
 const us=(c)=>`<div class="nm">${esc(c.legalName||c.name)}</div><p>${esc(c.address)}<br>${c.email}</p>`;
@@ -113,10 +111,9 @@ ${d.plan?`<div class="yp"><h2>Your plan: ${PLANS[d.plan].name}</h2><p>This invoi
 <div class="deal"><img class="bar" src="${a}bar.png" alt=""><div class="st" style="grid-template-columns:1.1fr 1.35fr 1fr 1.5fr">
 <div><div class="lab">Amount due</div><div class="big">Rs ${n(due)}</div></div><div><div class="lab">Due date</div><div class="nm">${v(d.due,'Date')}</div></div><div><div class="lab">Agreement</div><div class="nm">${v(d.agreement,'Number')}</div></div><div><div class="lab">Service period</div><div class="nm">${v(d.period,'Period')}</div></div></div></div>
 <table class="inv" style="margin-top:9mm"><tr><th>Item</th><th style="width:20mm">Qty</th><th style="width:32mm">Rate</th><th style="width:34mm">Amount</th></tr>
-${d.items.map(i=>`<tr><td><b style="font-weight:600">${esc(i.name)}</b>${i.note?`<small>${esc(i.note)}</small>`:''}</td><td>${n(i.qty)}</td><td>Rs ${n(i.rate)}</td><td>Rs ${n(i.qty*i.rate)}</td></tr>`).join('')}</table>
+${d.items.map(i=>`<tr><td><b style="font-weight:600">${esc(i.name)}</b>${i.note?`<small>${esc(i.note)}</small>`:''}</td><td>${n(i.qty)}</td><td>${rs(i.rate)}</td><td>${rs(i.qty*i.rate)}</td></tr>`).join('')}</table>
 <div class="tot">${tax||d.paid?`<div><span>Subtotal</span><span>Rs ${n(sub)}</span></div>`:''}${tax?`<div><span>Sales tax (${d.taxRate}%)</span><span>Rs ${n(tax)}</span></div>`:''}${d.paid?`<div><span>Already paid</span><span>Rs ${n(d.paid)}</span></div>`:''}<div class="due"><span>Total due</span><b>Rs ${n(due)}</b></div></div>
-<h2 style="margin-top:12mm">How to pay</h2><div class="two"><div class="card kv">
-<div><span>Method</span><span>Bank transfer</span></div><div><span>Account title</span><span>${v(c.bank.title,'add account title')}</span></div><div><span>Bank</span><span>${v(c.bank.bank,'add bank')}</span></div><div><span>IBAN</span><span>${v(c.bank.iban,'add IBAN')}</span></div><div><span>Reference</span><span>${esc(d.ref)}</span></div></div>
-<div class="card"><div class="nm">After you pay</div><p>Send the receipt to ${c.email} with your invoice number.${d.first?' Setup starts once this invoice is paid and we have your business details.':''}</p></div></div>
+<h2 style="margin-top:12mm">How to pay</h2><div class="deal" style="margin-top:0"><div class="st" style="grid-template-columns:.95fr 1.3fr .55fr 1.75fr">
+<div><div class="lab">Method</div><div class="nm">Bank Transfer</div></div><div><div class="lab">Account title</div><div class="nm">${v(c.bank.title,'add account title')}</div></div><div><div class="lab">Bank</div><div class="nm">${v(c.bank.bank,'add bank')}</div></div><div><div class="lab">IBAN</div><div class="nm" style="white-space:nowrap">${v(c.bank.iban,'add IBAN')}</div></div></div></div>
 </div>${foot(c,`${esc(d.ref)} · Page 1 of 1`)}</div>`);}
 module.exports={contract,invoice,PLANS,COMPANY};
