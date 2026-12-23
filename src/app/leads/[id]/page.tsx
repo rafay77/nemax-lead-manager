@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireStaff } from "@/lib/auth";
+import { db } from "@/lib/supabase";
+import { Shell, StageTag } from "@/components/Shell";
+import { Icon } from "@/components/Icon";
+import { LogCall } from "@/components/LogCall";
+import { LeadFields } from "@/components/LeadFields";
+import { addNote, convertToClient, deleteLead, reassign, setStageForm, updateLead } from "@/app/actions";
+import { STAGES, when, ago, isLate, telHref, waHref, resultLabel, dateOnly } from "@/lib/fmt";
+
+export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; edit?: string; won?: string }> }) {
+  const me = await requireStaff();
+  const { id } = await params;
+  const { err, edit, won } = await searchParams;
+  const sb = await db();
+  const { data: lead } = await sb.from("leads").select("*").eq("id", Number(id)).maybeSingle();
+  if (!lead) notFound();
+  const [{ data: acts }, { data: people }, { data: client }] = await Promise.all([
+    sb.from("activities").select("*").eq("lead_id", lead.id).order("created_at", { ascending: false }).limit(100),
+    sb.from("profiles").select("id,name,role,active"),
+    sb.from("clients").select("id,code").eq("lead_id", lead.id).maybeSingle(),
+  ]);
+  const who = (uid: string | null) => people?.find((p) => p.id === uid)?.name ?? "System";
+  const info: [string, string | null][] = [
+    ["Phone", lead.phone], ["Email", lead.email], ["Business", lead.business_name], ["Industry", lead.industry], ["City", lead.city],
+    ["Address", lead.address], ["Website", lead.website], ["Plan interest", lead.plan_interest], ["Source", lead.source],
+    ["Campaign", lead.campaign], ["Owner", who(lead.owner_id)], ["Added", `${dateOnly(lead.created_at)} (${ago(lead.created_at)})`],
+    ["Calls", String(lead.calls_count)], ["Last result", resultLabel(lead.last_result)], ["Lost reason", lead.lost_reason],
+  ];
+
+  return (
+    <Shell me={me} active="Leads" title={<span className="lm-ell">{lead.name || "Lead"}</span>}
+      actions={<Link href="/leads" className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
+      {err && <p className="lm-err lm-pad">{err}</p>}
+      {won && !client && (
+        <div className="card lm-banner">
+          <b>Closed. Make them a client to create the contract and invoice.</b>
+          <form action={convertToClient}><input type="hidden" name="lead_id" value={lead.id} /><button className="btn btn-pri">Make client</button></form>
+        </div>
+      )}
+      <div className="lm-two">
+        <div className="lm-col">
+          <section className="card">
+            <div className="lm-lead-h">
+              <div>
+                <div className="lm-lead-n">{lead.business_name || lead.name}</div>
+                <div className="muted">{[lead.business_name ? lead.name : null, lead.industry, lead.city].filter(Boolean).join(" · ")}</div>
+              </div>
+              <StageTag stage={lead.stage} />
+            </div>
+            <div className="tags">
+              {lead.next_action_at && <span className={`tag ${isLate(lead) ? "tag-warn" : ""}`}><Icon name="clock" size={11} /> Next call {when(lead.next_action_at)}</span>}
+              {client && <Link href={`/clients/${client.id}`} className="tag tag-ok">Client {client.code}</Link>}
+            </div>
+            <div className="lm-callbar">
+              <a href={telHref(lead.phone)} className="btn btn-pri lm-call"><Icon name="phone" /> Call {lead.phone}</a>
+              <a href={waHref(lead.phone)} target="_blank" rel="noreferrer" className="btn btn-sec btn-icon" title="WhatsApp"><Icon name="wa" /></a>
+            </div>
+            {lead.ai_summary && <div className="lm-sum"><div className="eyebrow">AI summary</div><p>{lead.ai_summary}</p></div>}
+            {lead.form_answer && <div className="lm-sum lm-sum-plain"><div className="eyebrow">Form answer</div><p>{lead.form_answer}</p></div>}
+          </section>
+
+          <section className="card">
+            <div className="card-h"><b>Business info</b>{!edit && <Link href={`/leads/${lead.id}?edit=1`} className="link"><Icon name="edit" size={14} /> Edit</Link>}</div>
+            {edit ? (
+              <form action={updateLead}>
+                <input type="hidden" name="lead_id" value={lead.id} />
+                <LeadFields lead={lead} />
+                <div className="set-actions"><button className="btn btn-pri">Save</button><Link href={`/leads/${lead.id}`} className="btn btn-sec">Cancel</Link></div>
+              </form>
+            ) : (
+              <dl className="lm-dl">
+                {info.filter(([, v]) => v).map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
+                {lead.notes && <div className="lm-dl-wide"><dt>Notes</dt><dd>{lead.notes}</dd></div>}
+              </dl>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card-h"><b>Stage and owner</b></div>
+            <form action={setStageForm} className="set-inline">
+              <input type="hidden" name="lead_id" value={lead.id} />
+              <select name="stage" defaultValue={lead.stage} className="lm-select">{STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
+              <button className="btn btn-sec">Move</button>
+            </form>
+            {me.role === "admin" && (
+              <form action={reassign} className="set-inline lm-mt">
+                <input type="hidden" name="lead_id" value={lead.id} />
+                <select name="owner_id" defaultValue={lead.owner_id ?? ""} className="lm-select">
+                  <option value="">Nobody</option>
+                  {people?.filter((p) => p.role !== "pending" && p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <button className="btn btn-sec">Give to</button>
+              </form>
+            )}
+            <div className="set-actions lm-mt">
+              {client ? <Link href={`/clients/${client.id}`} className="btn btn-sec"><Icon name="brief" /> Open client</Link>
+                : <form action={convertToClient}><input type="hidden" name="lead_id" value={lead.id} /><button className="btn btn-sec"><Icon name="brief" /> Make client</button></form>}
+              {me.role === "admin" && (
+                <form action={deleteLead}><input type="hidden" name="lead_id" value={lead.id} /><button className="link danger">Delete lead</button></form>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <div className="lm-col">
+          <section className="card"><div className="card-h"><b>Log a call</b></div><LogCall leadId={lead.id} ret={`/leads/${lead.id}`} /></section>
+          <section className="card">
+            <div className="card-h"><b>History</b></div>
+            <form action={addNote} className="set-inline">
+              <input type="hidden" name="lead_id" value={lead.id} />
+              <input name="note" placeholder="Add a note" />
+              <button className="btn btn-sec">Add</button>
+            </form>
+            <ol className="lm-tl">
+              {(acts ?? []).map((a) => (
+                <li key={a.id} className={`k-${a.kind}`}>
+                  <div className="row"><b>{a.kind === "call" ? `Call: ${resultLabel(a.result)}` : a.kind === "note" ? "Note" : a.kind === "stage" ? "Stage changed" : a.kind === "assign" ? "Owner" : "Created"}</b><span className="muted ml">{when(a.created_at)}</span></div>
+                  {a.note && <p>{a.note}</p>}
+                  <div className="muted">{who(a.user_id)}{a.next_action_at ? ` · next call ${when(a.next_action_at)}` : ""}</div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+      </div>
+    </Shell>
+  );
+}

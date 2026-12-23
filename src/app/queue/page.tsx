@@ -1,0 +1,95 @@
+import Link from "next/link";
+import { requireStaff } from "@/lib/auth";
+import { db } from "@/lib/supabase";
+import { Shell, StageTag } from "@/components/Shell";
+import { LogCall } from "@/components/LogCall";
+import { Icon } from "@/components/Icon";
+import { ago, when, isLate, telHref, waHref, OPEN_STAGES, pkDayStart, resultLabel } from "@/lib/fmt";
+
+export const metadata = { title: "Next call" };
+
+export default async function Queue({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
+  const me = await requireStaff();
+  const { err } = await searchParams;
+  const sb = await db();
+  const now = new Date().toISOString();
+  const [{ data: due }, { count: later }, { count: callsToday }] = await Promise.all([
+    sb.from("leads").select("*").eq("owner_id", me.id).in("stage", OPEN_STAGES).lte("next_action_at", now).order("next_action_at").limit(200),
+    sb.from("leads").select("id", { count: "exact", head: true }).eq("owner_id", me.id).in("stage", OPEN_STAGES).gt("next_action_at", now).lt("next_action_at", pkDayStart(1)),
+    sb.from("activities").select("id", { count: "exact", head: true }).eq("user_id", me.id).eq("kind", "call").gte("created_at", pkDayStart()),
+  ]);
+  // New, never-called leads first (speed to lead), then late follow-ups, oldest first.
+  const list = (due ?? []).sort((a, b) => (a.calls_count === 0 ? 0 : 1) - (b.calls_count === 0 ? 0 : 1) || a.next_action_at.localeCompare(b.next_action_at));
+  const lead = list[0];
+  const rest = list.slice(1, 8);
+  const { data: acts } = lead
+    ? await sb.from("activities").select("kind,result,note,created_at").eq("lead_id", lead.id).order("created_at", { ascending: false }).limit(5)
+    : { data: [] };
+
+  return (
+    <Shell me={me} active="Next call" title="Next call">
+      <div className="stats lm-stats" style={{ ["--cols" as string]: "repeat(3, 1fr)" }}>
+        <div className="stat"><div className="stat-k">To call now</div><div className="stat-v">{list.length}</div></div>
+        <div className="stat"><div className="stat-k">Later today</div><div className="stat-v">{later ?? 0}</div></div>
+        <div className="stat"><div className="stat-k">Calls made today</div><div className="stat-v">{callsToday ?? 0}</div></div>
+      </div>
+      {err && <p className="lm-err lm-pad">{err}</p>}
+      {!lead ? (
+        <div className="card lm-empty">
+          <b>Nothing to call right now.</b>
+          <p className="muted">{later ? `${later} more calls are due later today.` : "New leads show up here as soon as they come in."}</p>
+          <Link href="/leads/new" className="btn btn-sec"><Icon name="plus" /> Add a lead</Link>
+        </div>
+      ) : (
+        <div className="lm-queue">
+          <section className="card lm-lead">
+            <div className="lm-lead-h">
+              <div>
+                <div className="lm-lead-n">{lead.name || "No name"}</div>
+                <div className="muted">{[lead.business_name, lead.industry, lead.city].filter(Boolean).join(" · ")}</div>
+              </div>
+              <StageTag stage={lead.stage} />
+            </div>
+            <div className="tags">
+              {lead.calls_count === 0 ? <span className="tag tag-ai">New lead, {ago(lead.created_at)}</span> : <span className="tag">Call {lead.calls_count + 1}</span>}
+              {isLate(lead) && <span className="tag tag-warn">Late: due {when(lead.next_action_at)}</span>}
+              {lead.source && <span className="tag">{lead.source}</span>}
+              {lead.pass_count > 0 && <span className="tag tag-warn">Passed on</span>}
+            </div>
+            <div className="lm-callbar">
+              <a href={telHref(lead.phone)} className="btn btn-pri lm-call"><Icon name="phone" /> Call {lead.phone}</a>
+              <a href={waHref(lead.phone)} target="_blank" rel="noreferrer" className="btn btn-sec btn-icon" title="WhatsApp"><Icon name="wa" /></a>
+              <Link href={`/leads/${lead.id}`} className="btn btn-sec btn-icon" title="Open lead"><Icon name="edit" /></Link>
+            </div>
+            {lead.ai_summary && (<div className="lm-sum"><div className="eyebrow">AI summary</div><p>{lead.ai_summary}</p></div>)}
+            {lead.form_answer && (<div className="lm-sum lm-sum-plain"><div className="eyebrow">Form answer</div><p>{lead.form_answer}</p></div>)}
+            {acts && acts.filter((a) => a.kind === "call" || a.kind === "note").length > 0 && (
+              <div className="lm-sum lm-sum-plain">
+                <div className="eyebrow">Earlier</div>
+                {acts.filter((a) => a.kind === "call" || a.kind === "note").map((a, i) => (
+                  <p key={i} className="lm-hist"><b>{a.kind === "call" ? resultLabel(a.result) : "Note"}</b> · {when(a.created_at)}{a.note ? `: ${a.note}` : ""}</p>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="card">
+            <LogCall leadId={lead.id} ret="/queue" />
+          </section>
+          {rest.length > 0 && (
+            <section className="lm-upnext">
+              <div className="eyebrow">Up next</div>
+              {rest.map((l) => (
+                <Link key={l.id} href={`/leads/${l.id}`} className="rowcard">
+                  <div className="rowcard-b">
+                    <div className="row"><b>{l.name}</b><span className="muted">{l.calls_count === 0 ? "New" : when(l.next_action_at)}</span></div>
+                    <div className="muted">{[l.business_name, l.city].filter(Boolean).join(" · ")}</div>
+                  </div>
+                </Link>
+              ))}
+            </section>
+          )}
+        </div>
+      )}
+    </Shell>
+  );
+}

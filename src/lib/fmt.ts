@@ -1,0 +1,85 @@
+export const TZ = "Asia/Karachi";
+
+export const STAGES = [
+  { id: "new", label: "New", tone: "ai" },
+  { id: "contacted", label: "Contacted", tone: "" },
+  { id: "follow_up", label: "Follow-up", tone: "warn" },
+  { id: "qualified", label: "Qualified", tone: "ok" },
+  { id: "demo", label: "Demo", tone: "ai" },
+  { id: "proposal", label: "Proposal", tone: "warn" },
+  { id: "won", label: "Won", tone: "ok" },
+  { id: "not_qualified", label: "Not qualified", tone: "" },
+  { id: "lost", label: "Lost", tone: "" },
+] as const;
+export type Stage = (typeof STAGES)[number]["id"];
+export const OPEN_STAGES: Stage[] = ["new", "contacted", "follow_up", "qualified", "demo", "proposal"];
+export const CLOSED_STAGES: Stage[] = ["won", "lost", "not_qualified"];
+export const stageLabel = (s: string) => STAGES.find((x) => x.id === s)?.label ?? s;
+export const stageTone = (s: string) => STAGES.find((x) => x.id === s)?.tone ?? "";
+
+// What happened on the call, and the stage it moves the lead to by default.
+export const RESULTS = [
+  { id: "no_answer", label: "No answer", stage: "contacted" },
+  { id: "busy", label: "Busy / call back", stage: "follow_up" },
+  { id: "interested", label: "Interested", stage: "qualified" },
+  { id: "demo_booked", label: "Demo booked", stage: "demo" },
+  { id: "proposal_sent", label: "Pricing / proposal sent", stage: "proposal" },
+  { id: "won", label: "Closed, paid", stage: "won" },
+  { id: "not_interested", label: "Not interested", stage: "lost" },
+  { id: "not_qualified", label: "Not a fit / junk", stage: "not_qualified" },
+  { id: "wrong_number", label: "Wrong number", stage: "not_qualified" },
+] as const;
+export const resultLabel = (r: string | null) => RESULTS.find((x) => x.id === r)?.label ?? r ?? "";
+
+export const LOST_REASONS = ["Price too high", "Not a business", "Wanted a job", "Already has a solution", "No budget now", "Not reachable", "Other"];
+export const PLANS = [
+  { name: "Starter", monthly: 7500, setup: 8999 },
+  { name: "Growth", monthly: 13500, setup: 8999 },
+  { name: "Max", monthly: 28500, setup: 0 },
+  { name: "Custom", monthly: 0, setup: 0 },
+];
+
+const dtf = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, ...o });
+export function when(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const now = new Date();
+  const day = (x: Date) => dtf({ year: "numeric", month: "2-digit", day: "2-digit" }).format(x);
+  const t = dtf({ hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(" ", " ").toUpperCase();
+  if (day(d) === day(now)) return `Today ${t}`;
+  if (day(d) === day(new Date(now.getTime() + 864e5))) return `Tomorrow ${t}`;
+  if (day(d) === day(new Date(now.getTime() - 864e5))) return `Yesterday ${t}`;
+  return `${dtf({ day: "numeric", month: "short" }).format(d)}, ${t}`;
+}
+export const dateOnly = (iso: string | null | undefined) => (iso ? dtf({ day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)) : "");
+export function ago(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 1440) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} d ago`;
+}
+export const money = (n: number | string | null | undefined, cur = "PKR") =>
+  n == null || n === "" ? "" : `${cur === "PKR" ? "Rs" : cur} ${Number(n).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
+
+// Late = due more than 30 minutes ago and still open.
+export const isLate = (l: { next_action_at: string | null; stage: string }) =>
+  !!l.next_action_at && !CLOSED_STAGES.includes(l.stage as Stage) && Date.now() - new Date(l.next_action_at).getTime() > 30 * 60000;
+export const isDue = (l: { next_action_at: string | null; stage: string }) =>
+  !!l.next_action_at && !CLOSED_STAGES.includes(l.stage as Stage) && new Date(l.next_action_at).getTime() <= Date.now();
+
+// "Today" boundaries in Pakistan time, as ISO strings.
+export function pkDayStart(offsetDays = 0): string {
+  const parts = dtf({ year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(Date.now() + offsetDays * 864e5));
+  const g = (t: string) => parts.find((p) => p.type === t)!.value;
+  return new Date(`${g("year")}-${g("month")}-${g("day")}T00:00:00+05:00`).toISOString();
+}
+
+export const telHref = (phone: string | null) => (phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : undefined);
+export function waHref(phone: string | null) {
+  if (!phone) return undefined;
+  let d = phone.replace(/\D/g, "");
+  if (d.startsWith("0")) d = "92" + d.slice(1);
+  return `https://wa.me/${d}`;
+}

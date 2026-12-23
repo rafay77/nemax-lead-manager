@@ -1,0 +1,95 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireStaff } from "@/lib/auth";
+import { db } from "@/lib/supabase";
+import { Shell } from "@/components/Shell";
+import { Icon } from "@/components/Icon";
+import { ClientFields } from "@/components/ClientFields";
+import { createContract, createInvoice, saveClient } from "@/app/actions";
+import { money, dateOnly } from "@/lib/fmt";
+
+const ST: Record<string, string> = { draft: "", sent: "tag-ai", signed: "tag-ok", paid: "tag-ok", cancelled: "", void: "" };
+
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; edit?: string }> }) {
+  const me = await requireStaff();
+  const { id } = await params;
+  const { err, edit } = await searchParams;
+  const sb = await db();
+  const { data: c } = await sb.from("clients").select("*").eq("id", Number(id)).maybeSingle();
+  if (!c) notFound();
+  const [{ data: contracts }, { data: invoices }, { data: tpls }] = await Promise.all([
+    sb.from("contracts").select("id,number,title,status,created_at,signed_at").eq("client_id", c.id).order("created_at", { ascending: false }),
+    sb.from("invoices").select("id,number,issue_date,due_date,total,currency,status").eq("client_id", c.id).order("created_at", { ascending: false }),
+    sb.from("templates").select("id,name,is_default").eq("kind", "contract").order("is_default", { ascending: false }),
+  ]);
+  const info: [string, string | null][] = [
+    ["Client ID", c.code], ["Contact", [c.contact_name, c.contact_title].filter(Boolean).join(", ")], ["Phone", c.phone], ["Email", c.email],
+    ["Address", [c.address, c.city].filter(Boolean).join(", ")], ["Industry", c.industry], ["NTN", c.ntn], ["Plan", c.plan],
+    ["Monthly fee", money(c.monthly_fee, c.currency)], ["Setup fee", money(c.setup_fee, c.currency)], ["Start date", dateOnly(c.start_date)], ["Status", c.status],
+  ];
+  return (
+    <Shell me={me} active="Clients" title={<span className="lm-ell">{c.business_name}</span>}
+      actions={<Link href="/clients" className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
+      {err && <p className="lm-err lm-pad">{err}</p>}
+      <div className="lm-two">
+        <div className="lm-col">
+          <section className="card">
+            <div className="card-h"><b>Business info</b>{!edit && <Link href={`/clients/${c.id}?edit=1`} className="link"><Icon name="edit" size={14} /> Edit</Link>}</div>
+            {edit ? (
+              <form action={saveClient}>
+                <input type="hidden" name="client_id" value={c.id} />
+                <ClientFields c={c} />
+                <div className="set-actions"><button className="btn btn-pri">Save</button><Link href={`/clients/${c.id}`} className="btn btn-sec">Cancel</Link></div>
+              </form>
+            ) : (
+              <dl className="lm-dl">
+                {info.filter(([, v]) => v).map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
+                {c.notes && <div className="lm-dl-wide"><dt>Notes</dt><dd>{c.notes}</dd></div>}
+                {c.lead_id && <div><dt>Lead</dt><dd><Link href={`/leads/${c.lead_id}`} className="callcard-link">Open lead</Link></dd></div>}
+              </dl>
+            )}
+          </section>
+        </div>
+        <div className="lm-col">
+          <section className="card">
+            <div className="card-h"><b>Contracts</b></div>
+            <form action={createContract} className="set-inline">
+              <input type="hidden" name="client_id" value={c.id} />
+              <select name="template_id" className="lm-select" required>
+                {(tpls ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              <button className="btn btn-pri"><Icon name="doc" /> Make contract</button>
+            </form>
+            <div className="lm-docs">
+              {(contracts ?? []).map((k) => (
+                <Link key={k.id} href={`/contracts/${k.id}`} className="rowcard">
+                  <Icon name="doc" />
+                  <div className="rowcard-b"><div className="row"><b>{k.number}</b><span className={`tag ${ST[k.status] ?? ""}`}>{k.status}</span></div>
+                    <div className="muted lm-ell">{k.title} · {dateOnly(k.created_at)}</div></div>
+                </Link>
+              ))}
+              {!contracts?.length && <p className="muted">No contract yet.</p>}
+            </div>
+          </section>
+          <section className="card">
+            <div className="card-h"><b>Invoices</b></div>
+            <form action={createInvoice}>
+              <input type="hidden" name="client_id" value={c.id} />
+              <button className="btn btn-pri"><Icon name="plus" /> New invoice</button>
+            </form>
+            <div className="lm-docs">
+              {(invoices ?? []).map((i) => (
+                <Link key={i.id} href={`/invoices/${i.id}`} className="rowcard">
+                  <Icon name="doc" />
+                  <div className="rowcard-b"><div className="row"><b>{i.number}</b><span className={`tag ${ST[i.status] ?? ""}`}>{i.status}</span></div>
+                    <div className="muted">{money(i.total, i.currency)} · issued {dateOnly(i.issue_date)}{i.due_date ? ` · due ${dateOnly(i.due_date)}` : ""}</div></div>
+                </Link>
+              ))}
+              {!invoices?.length && <p className="muted">No invoice yet.</p>}
+            </div>
+          </section>
+        </div>
+      </div>
+    </Shell>
+  );
+}
