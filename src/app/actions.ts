@@ -143,7 +143,7 @@ export async function convertToClient(f: FormData) {
     lead_id: id, business_name: l!.business_name || l!.name, contact_name: l!.name, phone: l!.phone, email: l!.email,
     address: l!.address, city: l!.city, industry: l!.industry, owner_id: l!.owner_id,
     plan: plan?.name ?? null, monthly_fee: plan?.monthly ?? null, setup_fee: plan?.setup ?? null,
-    start_date: new Date().toISOString().slice(0, 10),
+    start_date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date()),
   }).select("id").single();
   if (error) back(`/leads/${id}`, error.message);
   if (l!.stage !== "won") await sb.from("leads").update({ stage: "won", next_action_at: null }).eq("id", id);
@@ -242,9 +242,10 @@ export async function createInvoice(f: FormData) {
   if (!count && c!.setup_fee) items.push({ description: "One-time setup", qty: 1, rate: Number(c!.setup_fee) });
   if (!items.length) items.push({ description: "", qty: 1, rate: 0 });
   const { data: tpl } = await sb.from("templates").select("body").eq("kind", "invoice").eq("is_default", true).limit(1).maybeSingle();
-  const due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const pkDate = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date(ms));
+  const due = pkDate(Date.now() + 7 * 864e5);
   const { data, error } = await sb.from("invoices").insert({
-    client_id: clientId, items, ...totals(items, 0), currency: c!.currency ?? "PKR", due_date: due, notes: tpl?.body ?? null, created_by: me.id,
+    client_id: clientId, issue_date: pkDate(Date.now()), items, ...totals(items, 0), currency: c!.currency ?? "PKR", due_date: due, notes: tpl?.body ?? null, created_by: me.id,
   }).select("id").single();
   if (error) back(`/clients/${clientId}`, error.message);
   redirect(`/invoices/${data!.id}?edit=1`);

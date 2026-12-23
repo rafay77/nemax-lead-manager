@@ -5,7 +5,7 @@ const v=(x,label)=>x===null||x===undefined||x===''?`<span class="blank">${esc(la
 const n=x=>Number(x).toLocaleString('en-US');
 const rs=(x,label)=>x===null||x===undefined?v(null,label):x===0?'Free':'Rs '+n(x);
 
-const COMPANY={name:'Nemax AI',legalName:'Nemax AI Pvt. Ltd.',address:'DHA 1 Sector F, Islamabad',email:'cs@nemaxai.com',web:'nemaxai.com',
+const COMPANY={name:'Nemax AI',legalName:'Nemax AI Pvt. Ltd.',address:'Office 2, Javed Plaza, DHA 2, Islamabad',email:'cs@nemaxai.com',web:'nemaxai.com',
  signatory:'Muhammad Rafay Zulfiqar',role:'Founder and CEO',bank:{title:'NEMAX AI PVT LTD',bank:'UBL',iban:'PK79UNIL0109000400389662'}};
 
 const VOICE=['Answers every incoming call, 24/7','Urdu, Punjabi, Pashto, Sindhi and English','Books appointments and qualifies callers','Recordings, transcripts and call summaries','Local Pakistani phone number','Setup and updates done for you'];
@@ -33,7 +33,7 @@ h2{font:500 12.5pt/1.2 "Stack Sans Headline",Arial,sans-serif;margin:var(--g,7mm
 .two{display:grid;grid-template-columns:1fr 1fr;gap:5mm}
 .card{border:1px solid #E4E5E8;border-radius:4mm;padding:4mm 5mm;background:#fff}
 .lab{font-size:8pt;color:#6B6F72}.nm{font-size:11pt;font-weight:600;margin:.4mm 0 .8mm}.card p{color:#494D4D;font-size:9pt}
-.deal{margin-top:5mm;border:1px solid #E4E5E8;border-radius:4mm;background:#fff;overflow:hidden}
+.yp{margin-top:6.5mm}.yp h2{margin:0;font-size:14.5pt}.yp p{color:#5F6363;margin-top:.8mm}.deal{margin-top:3mm;border:1px solid #E4E5E8;border-radius:4mm;background:#fff;overflow:hidden}
 .bar{display:block;width:100%;height:1mm}
 .st{display:grid;grid-template-columns:1.15fr 1.15fr 1.5fr 1.1fr;padding:4.4mm 5mm}
 .st>div+div{border-left:1px solid #E8E8EA;padding-left:4.5mm}
@@ -78,11 +78,12 @@ function contract(d,a='assets/'){
  ['Law and disputes','The laws of Pakistan apply. We first try to settle any dispute by talking for 15 days. If that fails, Islamabad courts decide.'],
  ['Signing','This is the full agreement, and changes must be in writing. Signed copies sent by email or WhatsApp, and electronic signatures, are valid.']];
  return doc(`${p.name} agreement ${d.ref}`,`
-<div class="page" style="--g:${out?'8.5mm':omni?'9mm':'12mm'}"><img class="mesh" src="${a}mesh.jpg" alt=""><div class="in">${top(d,d.ref,a)}
+<div class="page" style="--g:${out?'7mm':omni?'9mm':'12mm'}"><img class="mesh" src="${a}mesh.jpg" alt=""><div class="in">${top(d,d.ref,a)}
 <h1><img src="${a}title-${p.type}.png" alt="${omni?'Omnichannel AI':'Voice AI'}"> Service Agreement</h1>
 <div class="two" style="margin-top:6mm"><div class="card"><div class="lab">Provider (“we”)</div>${us(c)}</div><div class="card"><div class="lab">Client (“you”)</div>${them(d.client)}</div></div>
+<div class="yp"><h2>Your plan: ${p.name}</h2><p>This is the plan you are buying under this agreement.</p></div>
 <div class="deal"><img class="bar" src="${a}bar.png" alt=""><div class="st">
-<div><div class="lab">${p.name} plan</div><div class="big">${rs(p.monthly)}</div><div class="sm">per month</div></div>
+<div><div class="lab">Price</div><div class="big">${rs(p.monthly)}</div><div class="sm">per month</div></div>
 <div><div class="lab">Setup</div><div class="big">${rs(p.setup)}</div><div class="sm">one time</div></div>
 <div><div class="lab">Included each month</div><div class="big">${inc}</div><div class="sm">${omni?(p.chats===null?'and WhatsApp chats':n(p.chats)+' chats'):'incoming calls'}</div></div>
 <div><div class="lab">Start date</div><div class="big" style="font-size:12.5pt;line-height:1.5">${v(d.start,'Date')}</div><div class="sm">month to month</div></div></div></div>
@@ -108,6 +109,7 @@ function invoice(d,a='assets/'){
  return doc(`Invoice ${d.ref}`,`<div class="page"><img class="mesh" src="${a}mesh.jpg" alt=""><div class="in">${top(d,d.ref,a)}
 <h1><img src="${a}title-invoice.png" alt="Invoice"></h1>
 <div class="two" style="margin-top:6mm"><div class="card"><div class="lab">From</div>${us(c)}</div><div class="card"><div class="lab">Bill to</div>${them(d.client)}</div></div>
+${d.plan?`<div class="yp"><h2>Your plan: ${PLANS[d.plan].name}</h2><p>This invoice is for the plan you bought under agreement ${v(d.agreement,'number')}.</p></div>`:''}
 <div class="deal"><img class="bar" src="${a}bar.png" alt=""><div class="st" style="grid-template-columns:1.1fr 1.35fr 1fr 1.5fr">
 <div><div class="lab">Amount due</div><div class="big">Rs ${n(due)}</div></div><div><div class="lab">Due date</div><div class="nm">${v(d.due,'Date')}</div></div><div><div class="lab">Agreement</div><div class="nm">${v(d.agreement,'Number')}</div></div><div><div class="lab">Service period</div><div class="nm">${v(d.period,'Period')}</div></div></div></div>
 <table class="inv" style="margin-top:9mm"><tr><th>Item</th><th style="width:20mm">Qty</th><th style="width:32mm">Rate</th><th style="width:34mm">Amount</th></tr>
