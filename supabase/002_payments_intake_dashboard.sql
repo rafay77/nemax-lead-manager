@@ -450,3 +450,7 @@ grant execute on function client_from_lead(bigint,text,numeric,numeric), review_
   add_payment(bigint,bigint,bigint,numeric,text,date,text,text,text,text,text,numeric,numeric) to authenticated;
 revoke execute on function intake(text,text,jsonb) from public, authenticated;
 grant execute on function intake(text,text,jsonb) to anon;
+
+-- Trigger functions run on their own; nobody needs to call them directly.
+revoke execute on function public.leads_before(), public.leads_after(), public.clients_before(), public.invoices_before(), public.on_auth_user() from public, anon, authenticated;
+alter function public.number_docs() set search_path = public;
