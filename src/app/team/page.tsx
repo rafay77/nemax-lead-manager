@@ -40,12 +40,18 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
                 <select name="active" defaultValue={p.active ? "1" : "0"} className="lm-select" disabled={p.id === me.id}>
                   <option value="1">Active</option><option value="0">Switched off</option>
                 </select>
+                {p.role === "rep" && (
+                  <>
+                    <select name="takes_leads" defaultValue={p.takes_leads ? "1" : "0"} className="lm-select"><option value="1">Gets new leads</option><option value="0">No new leads</option></select>
+                    <label className="lm-tgt"><input name="call_target" type="number" min={0} max={500} defaultValue={p.call_target} /> calls a day</label>
+                  </>
+                )}
                 <input name="password" placeholder="New password" minLength={8} className="lm-pw" />
                 <button className="btn btn-sec">Save</button>
               </form>
             ))}
           </div>
-          <p className="muted">Switching a rep off stops new leads going to them. Move their open leads from the dashboard.</p>
+          <p className="muted">New leads go in turn to every rep who gets new leads. If nobody does, they come to you. Move open leads between reps from the dashboard.</p>
         </section>
       </div>
     </Shell>

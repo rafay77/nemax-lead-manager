@@ -3,7 +3,8 @@ import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { Shell, StageTag } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
-import { STAGES, OPEN_STAGES, when, ago, isLate, isDue } from "@/lib/fmt";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { verdict, STAGES, OPEN_STAGES, when, ago, isLate, isDue } from "@/lib/fmt";
 
 export const metadata = { title: "Leads" };
 
@@ -19,7 +20,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   const sp = await searchParams;
   const view = sp.view ?? "open";
   const sb = await db();
-  let q = sb.from("leads").select("id,name,phone,business_name,city,industry,stage,next_action_at,calls_count,created_at,owner_id,last_result,source").limit(500);
+  let q = sb.from("leads").select("id,name,phone,business_name,city,industry,stage,next_action_at,calls_count,created_at,owner_id,last_result,source,ai_verdict").limit(500);
   if (sp.stage) q = q.eq("stage", sp.stage);
   else if (view !== "all") q = q.in("stage", OPEN_STAGES);
   if (view === "due" || view === "late") q = q.lte("next_action_at", new Date(Date.now() - (view === "late" ? 30 * 60000 : 0)).toISOString());
@@ -38,7 +39,8 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   };
 
   return (
-    <Shell me={me} active="Leads" title="Leads" actions={<Link href="/leads/new" className="btn btn-pri"><Icon name="plus" /> Add lead</Link>}>
+    <Shell me={me} active="Leads" title={me.role === "admin" ? "Leads" : "My leads"} actions={<Link href="/leads/new" className="btn btn-pri"><Icon name="plus" /> Add lead</Link>}>
+      <AutoRefresh />
       <form className="lm-filters" action="/leads">
         <div className="search"><Icon name="search" /><input name="q" defaultValue={sp.q} placeholder="Name, business, phone, city" /></div>
         {sp.view && <input type="hidden" name="view" value={sp.view} />}
@@ -72,6 +74,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
                 {l.calls_count === 0 && OPEN_STAGES.includes(l.stage) ? <span className="tag tag-ai">New, {ago(l.created_at)}</span>
                   : l.next_action_at ? <span className={`tag ${isLate(l) ? "tag-warn" : isDue(l) ? "tag-ai" : ""}`}><Icon name="clock" size={11} /> {when(l.next_action_at)}</span> : null}
                 {me.role === "admin" && <span className="tag">{name(l.owner_id)}</span>}
+                {verdict(l.ai_verdict) && <span className={`tag ${verdict(l.ai_verdict)!.tone}`}>AI: {verdict(l.ai_verdict)!.label}</span>}
                 {l.source && <span className="tag">{l.source}</span>}
               </div>
             </div>

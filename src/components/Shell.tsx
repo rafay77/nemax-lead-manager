@@ -3,13 +3,23 @@ import type { Me } from "@/lib/auth";
 import { signOut } from "@/app/actions";
 import { Icon } from "./Icon";
 
+// Two different panels: a rep works leads, the admin runs the business.
 const REP = [
   { href: "/queue", icon: "phone", label: "Next call" },
   { href: "/leads", icon: "users", label: "Leads" },
   { href: "/board", icon: "board", label: "Board" },
   { href: "/clients", icon: "brief", label: "Clients" },
+  { href: "/me", icon: "chart", label: "My numbers" },
 ];
-const ADMIN = [{ href: "/dashboard", icon: "chart", label: "Dashboard" }, ...REP, { href: "/team", icon: "hand", label: "Team" }];
+const ADMIN = [
+  { href: "/dashboard", icon: "chart", label: "Dashboard" },
+  { href: "/payments", icon: "cash", label: "Payments" },
+  { href: "/leads", icon: "users", label: "Leads" },
+  { href: "/board", icon: "board", label: "Board" },
+  { href: "/clients", icon: "brief", label: "Clients" },
+  { href: "/team", icon: "hand", label: "Team" },
+  { href: "/queue", icon: "phone", label: "Next call" },
+];
 
 export function Shell({ me, active, title, actions, children, wide }: {
   me: Me; active: string; title: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; wide?: boolean;

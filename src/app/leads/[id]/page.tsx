@@ -6,26 +6,30 @@ import { Shell, StageTag } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { LogCall } from "@/components/LogCall";
 import { LeadFields } from "@/components/LeadFields";
-import { addNote, convertToClient, deleteLead, reassign, setStageForm, updateLead } from "@/app/actions";
-import { STAGES, when, ago, isLate, telHref, waHref, resultLabel, dateOnly } from "@/lib/fmt";
+import { addNote, addPayment, prepareClient, deleteLead, reassign, setStageForm, updateLead } from "@/app/actions";
+import { PaymentFields } from "@/components/PaymentFields";
+import { SubmitButton } from "@/components/SubmitButton";
+import { STAGES, when, ago, isLate, telHref, waHref, resultLabel, dateOnly, pkToday, verdict } from "@/lib/fmt";
 
-export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; edit?: string; won?: string }> }) {
+export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; edit?: string; pay?: string }> }) {
   const me = await requireStaff();
   const { id } = await params;
-  const { err, edit, won } = await searchParams;
+  const { err, edit, pay } = await searchParams;
   const sb = await db();
   const { data: lead } = await sb.from("leads").select("*").eq("id", Number(id)).maybeSingle();
   if (!lead) notFound();
   const [{ data: acts }, { data: people }, { data: client }] = await Promise.all([
     sb.from("activities").select("*").eq("lead_id", lead.id).order("created_at", { ascending: false }).limit(100),
     sb.from("profiles").select("id,name,role,active"),
-    sb.from("clients").select("id,code").eq("lead_id", lead.id).maybeSingle(),
+    sb.from("clients").select("id,code,status,plan,monthly_fee,setup_fee").eq("lead_id", lead.id).maybeSingle(),
   ]);
-  const who = (uid: string | null) => people?.find((p) => p.id === uid)?.name ?? "System";
+  const who = (uid: string | null) => people?.find((p) => p.id === uid)?.name ?? (uid ? "Teammate" : "System");
+  const ai = verdict(lead.ai_verdict);
+  const paid = !!client && client.status !== "awaiting_payment";
   const info: [string, string | null][] = [
     ["Phone", lead.phone], ["Email", lead.email], ["Business", lead.business_name], ["Industry", lead.industry], ["City", lead.city],
     ["Address", lead.address], ["Website", lead.website], ["Plan interest", lead.plan_interest], ["Source", lead.source],
-    ["Campaign", lead.campaign], ["Owner", who(lead.owner_id)], ["Added", `${dateOnly(lead.created_at)} (${ago(lead.created_at)})`],
+    ...(me.role === "admin" ? [["Campaign", lead.campaign], ["Ad set", lead.ad_set], ["Ad", lead.ad]] as [string, string | null][] : []), ["Forms sent", lead.form_count > 1 ? String(lead.form_count) : null], ["Owner", who(lead.owner_id)], ["Added", `${dateOnly(lead.created_at)} (${ago(lead.created_at)})`],
     ["Calls", String(lead.calls_count)], ["Last result", resultLabel(lead.last_result)], ["Lost reason", lead.lost_reason],
   ];
 
@@ -33,12 +37,6 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     <Shell me={me} active="Leads" title={<span className="lm-ell">{lead.name || "Lead"}</span>}
       actions={<Link href="/leads" className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
       {err && <p className="lm-err lm-pad">{err}</p>}
-      {won && !client && (
-        <div className="card lm-banner">
-          <b>Closed. Make them a client to create the contract and invoice.</b>
-          <form action={convertToClient}><input type="hidden" name="lead_id" value={lead.id} /><button className="btn btn-pri">Make client</button></form>
-        </div>
-      )}
       <div className="lm-two">
         <div className="lm-col">
           <section className="card">
@@ -51,13 +49,15 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             </div>
             <div className="tags">
               {lead.next_action_at && <span className={`tag ${isLate(lead) ? "tag-warn" : ""}`}><Icon name="clock" size={11} /> Next call {when(lead.next_action_at)}</span>}
-              {client && <Link href={`/clients/${client.id}`} className="tag tag-ok">Client {client.code}</Link>}
+              {ai && <span className={`tag ${ai.tone}`}>AI call: {ai.label}</span>}
+              {lead.ai_callback && <span className="tag tag-ai">Asked for a call: {lead.ai_callback}</span>}
+              {client && <Link href={`/clients/${client.id}`} className={`tag ${client.status === "awaiting_payment" ? "tag-warn" : "tag-ok"}`}>{client.status === "awaiting_payment" ? "Waiting for payment" : `Client ${client.code}`}</Link>}
             </div>
             <div className="lm-callbar">
               <a href={telHref(lead.phone)} className="btn btn-pri lm-call"><Icon name="phone" /> Call {lead.phone}</a>
               <a href={waHref(lead.phone)} target="_blank" rel="noreferrer" className="btn btn-sec btn-icon" title="WhatsApp"><Icon name="wa" /></a>
             </div>
-            {lead.ai_summary && <div className="lm-sum"><div className="eyebrow">AI summary</div><p>{lead.ai_summary}</p></div>}
+            {lead.ai_summary && <div className="lm-sum"><div className="eyebrow">AI summary</div><p>{lead.ai_summary}</p>{lead.ai_recording?.startsWith("https://") && <a href={lead.ai_recording} target="_blank" rel="noreferrer" className="callcard-link">Play the AI call</a>}</div>}
             {lead.form_answer && <div className="lm-sum lm-sum-plain"><div className="eyebrow">Form answer</div><p>{lead.form_answer}</p></div>}
           </section>
 
@@ -75,6 +75,24 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                 {lead.notes && <div className="lm-dl-wide"><dt>Notes</dt><dd>{lead.notes}</dd></div>}
               </dl>
             )}
+          </section>
+
+          <section className="card" id="pay">
+            <div className="card-h"><div><b>{paid ? "Client" : "Make them a client"}</b>{!paid && <div className="card-s">Needs the payment screenshot or receipt. Contract and invoice can go out before that.</div>}</div></div>
+            <div className="lm-convert">
+              {client ? <Link href={`/clients/${client.id}`} className="btn btn-sec"><Icon name="brief" /> {paid ? "Open client" : "Contract and invoice"}</Link>
+                : <form action={prepareClient}><input type="hidden" name="lead_id" value={lead.id} /><button className="btn btn-sec"><Icon name="doc" /> Contract and invoice</button></form>}
+              {!paid && (
+                <details open={!!pay}>
+                  <summary className="btn btn-pri"><Icon name="cash" /> Add payment proof</summary>
+                  <form action={addPayment} className="lm-mt">
+                    <input type="hidden" name="lead_id" value={lead.id} />
+                    <PaymentFields today={pkToday()} withPlan plan={client?.plan ?? lead.plan_interest} monthly={client?.monthly_fee} setup={client?.setup_fee} />
+                    <div className="set-actions lm-mt"><SubmitButton busy="Uploading…">Save and make client</SubmitButton></div>
+                  </form>
+                </details>
+              )}
+            </div>
           </section>
 
           <section className="card">
@@ -95,8 +113,6 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               </form>
             )}
             <div className="set-actions lm-mt">
-              {client ? <Link href={`/clients/${client.id}`} className="btn btn-sec"><Icon name="brief" /> Open client</Link>
-                : <form action={convertToClient}><input type="hidden" name="lead_id" value={lead.id} /><button className="btn btn-sec"><Icon name="brief" /> Make client</button></form>}
               {me.role === "admin" && (
                 <form action={deleteLead}><input type="hidden" name="lead_id" value={lead.id} /><button className="link danger">Delete lead</button></form>
               )}
@@ -105,7 +121,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
         </div>
 
         <div className="lm-col">
-          <section className="card"><div className="card-h"><b>Log a call</b></div><LogCall leadId={lead.id} ret={`/leads/${lead.id}`} /></section>
+          <section className="card"><div className="card-h"><b>Log a call</b></div><LogCall leadId={lead.id} ret={`/leads/${lead.id}`} today={pkToday()} paid={paid} plan={lead.plan_interest} /></section>
           <section className="card">
             <div className="card-h"><b>History</b></div>
             <form action={addNote} className="set-inline">
@@ -116,8 +132,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <ol className="lm-tl">
               {(acts ?? []).map((a) => (
                 <li key={a.id} className={`k-${a.kind}`}>
-                  <div className="row"><b>{a.kind === "call" ? `Call: ${resultLabel(a.result)}` : a.kind === "note" ? "Note" : a.kind === "stage" ? "Stage changed" : a.kind === "assign" ? "Owner" : "Created"}</b><span className="muted ml">{when(a.created_at)}</span></div>
-                  {a.note && <p>{a.note}</p>}
+                  <div className="row"><b>{a.kind === "call" ? `Call: ${resultLabel(a.result)}` : a.kind === "note" ? "Note" : a.kind === "stage" ? "Stage changed" : a.kind === "assign" ? "Owner" : a.kind === "payment" ? "Payment" : a.kind === "form" ? "Form" : a.kind === "ai_call" ? `AI call: ${verdict(a.result)?.label ?? "done"}` : "Created"}</b><span className="muted ml">{when(a.created_at)}</span></div>
+                  {a.note && <p>{a.note.replace(/\nRecording: \S+/, "")}</p>}
                   <div className="muted">{who(a.user_id)}{a.next_action_at ? ` · next call ${when(a.next_action_at)}` : ""}</div>
                 </li>
               ))}

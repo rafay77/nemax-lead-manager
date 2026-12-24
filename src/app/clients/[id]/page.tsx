@@ -5,32 +5,38 @@ import { db } from "@/lib/supabase";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { ClientFields } from "@/components/ClientFields";
-import { createContract, createInvoice, saveClient } from "@/app/actions";
-import { money, dateOnly } from "@/lib/fmt";
+import { PaymentFields } from "@/components/PaymentFields";
+import { SubmitButton } from "@/components/SubmitButton";
+import { addPayment, createContract, createInvoice, saveClient } from "@/app/actions";
+import { money, dateOnly, pkToday, CLIENT_STATUS, PAY_STATUS } from "@/lib/fmt";
 
 const ST: Record<string, string> = { draft: "", sent: "tag-ai", signed: "tag-ok", paid: "tag-ok", cancelled: "", void: "" };
 
-export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; edit?: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; edit?: string; ok?: string }> }) {
   const me = await requireStaff();
   const { id } = await params;
-  const { err, edit } = await searchParams;
+  const { err, edit, ok } = await searchParams;
   const sb = await db();
   const { data: c } = await sb.from("clients").select("*").eq("id", Number(id)).maybeSingle();
   if (!c) notFound();
-  const [{ data: contracts }, { data: invoices }, { data: tpls }] = await Promise.all([
+  const [{ data: contracts }, { data: invoices }, { data: tpls }, { data: pays }] = await Promise.all([
     sb.from("contracts").select("id,number,title,status,created_at,signed_at").eq("client_id", c.id).order("created_at", { ascending: false }),
     sb.from("invoices").select("id,number,issue_date,due_date,total,currency,status").eq("client_id", c.id).order("created_at", { ascending: false }),
     sb.from("templates").select("id,name,is_default").eq("kind", "contract").order("is_default", { ascending: false }),
+    sb.from("payments").select("id,amount,currency,method,paid_on,status,reject_reason,proof_path").eq("client_id", c.id).order("created_at", { ascending: false }),
   ]);
+  const waiting = c.status === "awaiting_payment";
+  const open = (invoices ?? []).filter((i) => ["draft", "sent"].includes(i.status)).map((i) => ({ id: i.id, number: i.number, total: Number(i.total) }));
   const info: [string, string | null][] = [
     ["Client ID", c.code], ["Contact", [c.contact_name, c.contact_title].filter(Boolean).join(", ")], ["Phone", c.phone], ["Email", c.email],
     ["Address", [c.address, c.city].filter(Boolean).join(", ")], ["Industry", c.industry], ["NTN", c.ntn], ["Plan", c.plan],
-    ["Monthly fee", money(c.monthly_fee, c.currency)], ["Setup fee", money(c.setup_fee, c.currency)], ["Start date", dateOnly(c.start_date)], ["Status", c.status],
+    ["Monthly fee", money(c.monthly_fee, c.currency)], ["Setup fee", money(c.setup_fee, c.currency)], ["Start date", dateOnly(c.start_date)], ["Status", CLIENT_STATUS[c.status]?.label ?? c.status],
   ];
   return (
     <Shell me={me} active="Clients" title={<span className="lm-ell">{c.business_name}</span>}
       actions={<Link href="/clients" className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
       {err && <p className="lm-err lm-pad">{err}</p>}
+      {ok && <p className="lm-ok lm-pad">{ok === "client" ? "Payment proof added. They are a client now." : "Payment added."}{me.role === "rep" ? " The admin will confirm the money." : ""}</p>}
       <div className="lm-two">
         <div className="lm-col">
           <section className="card">
@@ -51,6 +57,26 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           </section>
         </div>
         <div className="lm-col">
+          <section className={`card ${waiting ? "lm-need" : ""}`} id="pay">
+            <div className="card-h"><div><b>Payments</b>{waiting && <div className="card-s">Not a client yet. Add the payment screenshot or receipt to make them one.</div>}</div></div>
+            <details open={waiting && !edit}>
+              <summary className="btn btn-pri"><Icon name="cash" /> Add payment proof</summary>
+              <form action={addPayment} className="lm-mt">
+                <input type="hidden" name="client_id" value={c.id} />
+                <PaymentFields today={pkToday()} withPlan={waiting && !(c.plan && c.monthly_fee)} plan={c.plan} monthly={c.monthly_fee} setup={c.setup_fee} invoices={open} />
+                <div className="set-actions lm-mt"><SubmitButton busy="Uploading…">{waiting ? "Save and make client" : "Save payment"}</SubmitButton></div>
+              </form>
+            </details>
+            <div className="lm-docs">
+              {(pays ?? []).map((p) => (
+                <a key={p.id} href={`/api/proof/${p.id}`} target="_blank" className="rowcard">
+                  {p.proof_path.endsWith(".pdf") ? <Icon name="doc" /> : <img src={`/api/proof/${p.id}`} alt="" className="lm-thumb" loading="lazy" />}
+                  <div className="rowcard-b"><div className="row"><b>{money(p.amount, p.currency)}</b><span className={`tag ${PAY_STATUS[p.status].tone}`}>{PAY_STATUS[p.status].label}</span></div>
+                    <div className="muted">{p.method}, {dateOnly(p.paid_on)}{p.reject_reason ? `. Rejected: ${p.reject_reason}` : ""}</div></div>
+                </a>
+              ))}
+            </div>
+          </section>
           <section className="card">
             <div className="card-h"><b>Contracts</b></div>
             <form action={createContract} className="set-inline">

@@ -3,7 +3,8 @@ import { PLANS } from "@/lib/fmt";
 type C = Record<string, string | number | null>;
 const v = (c: C | undefined, k: string) => (c?.[k] ?? "") as string;
 
-export function ClientFields({ c }: { c?: C }) {
+export function ClientFields({ c, isNew }: { c?: C; isNew?: boolean }) {
+  const waiting = isNew || c?.status === "awaiting_payment";
   return (
     <div className="lm-form">
       <div className="lm-grid2">
@@ -26,11 +27,11 @@ export function ClientFields({ c }: { c?: C }) {
           <select name="currency" defaultValue={v(c, "currency") || "PKR"}><option>PKR</option><option>USD</option><option>GBP</option><option>AED</option></select>
         </label>
         <label className="lm-field"><span>Start date</span><input name="start_date" type="date" defaultValue={v(c, "start_date")} /></label>
-        <label className="lm-field"><span>Status</span>
+        {!waiting && <label className="lm-field"><span>Status</span>
           <select name="status" defaultValue={v(c, "status") || "onboarding"}>
             <option value="onboarding">Onboarding</option><option value="active">Active</option><option value="paused">Paused</option><option value="churned">Churned</option>
           </select>
-        </label>
+        </label>}
       </div>
       <label className="lm-field"><span>Notes</span><textarea name="notes" rows={3} defaultValue={v(c, "notes")} /></label>
     </div>

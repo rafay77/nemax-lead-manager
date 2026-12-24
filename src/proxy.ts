@@ -17,7 +17,7 @@ export async function proxy(req: NextRequest) {
   const { data } = await sb.auth.getClaims();
   const user = data?.claims?.sub;
   const p = req.nextUrl.pathname;
-  if (!user && p !== "/login" && !p.startsWith("/api/cron")) {
+  if (!user && p !== "/login" && !p.startsWith("/api/cron") && p !== "/api/intake") {
     return NextResponse.redirect(new URL("/login", req.url));
   }
   return res;

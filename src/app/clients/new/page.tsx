@@ -13,7 +13,8 @@ export default async function NewClient({ searchParams }: { searchParams: Promis
     <Shell me={me} active="Clients" title="Add client">
       <form action={saveClient} className="card lm-narrow">
         {err && <p className="lm-err">{err}</p>}
-        <ClientFields />
+        <p className="muted lm-form">Saved as waiting for payment. Add the payment proof on the next screen to make them a client.</p>
+        <ClientFields isNew />
         <div className="set-actions"><button className="btn btn-pri">Add client</button><Link href="/clients" className="btn btn-sec">Cancel</Link></div>
       </form>
     </Shell>

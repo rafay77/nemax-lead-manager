@@ -227,9 +227,13 @@ select cron.schedule('pass-on-late-leads', '*/5 * * * *', $$select public.pass_o
 -- numbering
 create or replace function number_docs() returns trigger language plpgsql as $$
 begin
-  if tg_table_name = 'clients' and new.code is null then new.code := 'NMX-PK-' || lpad(nextval('client_code_seq')::text, 3, '0'); end if;
-  if tg_table_name = 'contracts' and new.number is null then new.number := 'CT-' || to_char(now(),'YYYY') || '-' || lpad(nextval('contract_no_seq')::text, 4, '0'); end if;
-  if tg_table_name = 'invoices' and new.number is null then new.number := 'INV-' || to_char(now(),'YYYY') || '-' || lpad(nextval('invoice_no_seq')::text, 4, '0'); end if;
+  if tg_table_name = 'clients' then
+    if new.code is null then new.code := 'NMX-PK-' || lpad(nextval('client_code_seq')::text, 3, '0'); end if;
+  elsif tg_table_name = 'contracts' then
+    if new.number is null then new.number := 'NX-C-' || lpad(nextval('contract_no_seq')::text, 4, '0'); end if;
+  elsif tg_table_name = 'invoices' then
+    if new.number is null then new.number := 'NX-INV-' || lpad(nextval('invoice_no_seq')::text, 4, '0'); end if;
+  end if;
   return new;
 end $$;
 create trigger clients_no before insert on clients for each row execute function number_docs();

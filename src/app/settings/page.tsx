@@ -1,7 +1,8 @@
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { Shell } from "@/components/Shell";
-import { saveTemplate, deleteTemplate, saveCompany } from "@/app/actions";
+import { saveAdNames, saveTemplate, deleteTemplate, saveCompany } from "@/app/actions";
+import { ago } from "@/lib/fmt";
 import { getCompany } from "@/lib/company";
 
 export const metadata = { title: "Settings" };
@@ -11,15 +12,29 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const me = await requireAdmin();
   const { err, ok } = await searchParams;
   const sb = await db();
-  const [{ data: tpls }, co] = await Promise.all([sb.from("templates").select("*").order("kind").order("id"), getCompany()]);
+  const [{ data: tpls }, co, { data: feed }, { data: ads }] = await Promise.all([
+    sb.from("templates").select("*").order("kind").order("id"), getCompany(), sb.rpc("intake_status"),
+    sb.from("settings").select("value").eq("key", "ad_names").maybeSingle(),
+  ]);
+  const st = feed as { connected_at: string | null; last_form: string | null; last_ai_call: string | null; forms_24h: number } | null;
   return (
     <Shell me={me} active="Settings" title="Settings">
       {err && <p className="lm-err lm-pad">{err}</p>}
       {ok && <p className="lm-ok lm-pad">Saved.</p>}
       <div className="settings lm-settings">
+        <section className="card" id="ads">
+          <h3>Leads that come in by themselves</h3>
+          <p className="muted">{st?.last_form ? `Last website form ${ago(st.last_form)}, ${st.forms_24h} in the last 24 hours. ` : "The website is not connected yet. "}{st?.last_ai_call ? `Last AI call result ${ago(st.last_ai_call)}.` : ""}</p>
+          <form action={saveAdNames} className="set-form">
+            <label className="lm-field"><span>Ad set names for the dashboard, one per line: number from Meta = name</span>
+              <textarea name="names" rows={4} className="lm-mono" placeholder="120251213657260143 = Receptionist, iPhone" defaultValue={Object.entries((ads?.value ?? {}) as Record<string, string>).map(([k, v]) => `${k} = ${v}`).join("\n")} /></label>
+            <div className="set-actions"><button className="btn btn-pri">Save names</button></div>
+          </form>
+        </section>
+
         <section className="card">
           <h3>Backup</h3>
-          <p className="muted">The free database keeps no backups. Download one regularly and keep it safe. It holds every lead, call, client, contract and invoice.</p>
+          <p className="muted">The free database keeps no backups. Download one regularly and keep it safe. It holds every lead, call, client, contract, invoice and payment. Payment screenshots stay in the app and are not in the file.</p>
           <div className="set-actions"><a href="/api/backup" className="btn btn-pri">Download full backup (JSON)</a><a href="/api/backup?format=csv" className="btn btn-sec">Leads as CSV</a></div>
         </section>
 

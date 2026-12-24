@@ -35,7 +35,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         {!edit && <Link href={`/invoices/${inv.id}?edit=1`} className="btn btn-sec"><Icon name="edit" /> Edit</Link>}
         <a href={`/invoices/${inv.id}/doc`} target="_blank" className="btn btn-pri"><Icon name="doc" /> Designed invoice (PDF)</a>
         <PrintButton />
-        {status("sent", "Mark sent")}{status("paid", "Mark paid")}{status("void", "Void")}
+        {status("sent", "Mark sent")}{inv.status !== "paid" && <Link href={`/clients/${c.id}#pay`} className="btn btn-sec"><Icon name="cash" /> Add payment proof</Link>}{me.role === "admin" && status("paid", "Mark paid")}{status("void", "Void")}
       </div>
       {edit ? (
         <form action={saveInvoice} className="card lm-narrow lm-wide-form no-print">

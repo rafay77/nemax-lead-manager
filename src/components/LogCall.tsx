@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { logCall } from "@/app/actions";
+import { PaymentFields } from "./PaymentFields";
+import { SubmitButton } from "./SubmitButton";
 import { RESULTS, STAGES, LOST_REASONS } from "@/lib/fmt";
 
 // "YYYY-MM-DDTHH:mm" in Pakistan time, for datetime-local inputs.
@@ -23,7 +25,7 @@ const QUICK: { label: string; at: () => string }[] = [
 ];
 const CLOSED = ["won", "lost", "not_qualified"];
 
-export function LogCall({ leadId, ret, compact }: { leadId: number; ret: string; compact?: boolean }) {
+export function LogCall({ leadId, ret, compact, today, paid, plan }: { leadId: number; ret: string; compact?: boolean; today: string; paid?: boolean; plan?: string | null }) {
   const [result, setResult] = useState("");
   const [stage, setStage] = useState("");
   const [next, setNext] = useState("");
@@ -78,11 +80,12 @@ export function LogCall({ leadId, ret, compact }: { leadId: number; ret: string;
               ))}
             </div>
           )}
+          {stage === "won" && !paid && <PaymentFields today={today} withPlan plan={plan} />}
           <label className="lm-field">
-            <span>Note {stage === "won" ? "(plan, amount paid)" : "(optional)"}</span>
+            <span>Note {stage === "won" ? "(anything the team should know)" : "(optional)"}</span>
             <textarea name="note" rows={2} placeholder="What they said, what to do next" />
           </label>
-          <button className="btn btn-pri btn-wide">{ret === "/queue" ? "Save and next lead" : "Save call"}</button>
+          <SubmitButton className="btn btn-pri btn-wide">{stage === "won" ? "Save and make client" : ret === "/queue" ? "Save and next lead" : "Save call"}</SubmitButton>
         </>
       )}
     </form>

@@ -39,6 +39,22 @@ export const PLANS = [
   { name: "Custom", monthly: 0, setup: 0 },
 ];
 
+export const PAY_METHODS = ["Bank transfer", "Raast", "Easypaisa", "JazzCash", "Cash", "Card", "Other"];
+export const CLIENT_STATUS: Record<string, { label: string; tone: string }> = {
+  awaiting_payment: { label: "Waiting for payment", tone: "tag-warn" }, onboarding: { label: "Onboarding", tone: "tag-ai" }, active: { label: "Active", tone: "tag-ok" },
+  paused: { label: "Paused", tone: "tag-warn" }, churned: { label: "Churned", tone: "" },
+};
+export const PAY_STATUS: Record<string, { label: string; tone: string }> = {
+  pending: { label: "To check", tone: "tag-warn" }, verified: { label: "Confirmed", tone: "tag-ok" }, rejected: { label: "Rejected", tone: "" },
+};
+// What the AI call concluded.
+export const VERDICTS: Record<string, { label: string; tone: string }> = {
+  booked: { label: "Booked", tone: "tag-ok" }, hot: { label: "Hot", tone: "tag-ok" }, callback: { label: "Wants a callback", tone: "tag-ai" }, answered: { label: "Answered", tone: "" },
+  incomplete: { label: "Call cut short", tone: "" }, not_interested: { label: "Not interested", tone: "" }, not_qualified: { label: "Not a fit", tone: "" },
+  wrong_number: { label: "Wrong number", tone: "" }, no_answer: { label: "No answer", tone: "" }, opt_out: { label: "Do not call", tone: "tag-warn" },
+};
+export const verdict = (v: string | null) => (v ? VERDICTS[v] ?? { label: v.replace(/_/g, " "), tone: "" } : null);
+
 const dtf = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, ...o });
 export function when(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -83,3 +99,10 @@ export function waHref(phone: string | null) {
   if (d.startsWith("0")) d = "92" + d.slice(1);
   return `https://wa.me/${d}`;
 }
+
+export const pkToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+export function mins(n: number | null | undefined): string {
+  if (n == null) return "–";
+  return n < 60 ? `${n} min` : n < 1440 ? `${Math.round(n / 6) / 10} h` : `${Math.round(n / 144) / 10} d`;
+}
+export const cap = (s: string | null) => (s ? s[0].toUpperCase() + s.slice(1) : "");

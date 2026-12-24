@@ -4,7 +4,8 @@ import { db } from "@/lib/supabase";
 import { Shell, StageTag } from "@/components/Shell";
 import { LogCall } from "@/components/LogCall";
 import { Icon } from "@/components/Icon";
-import { ago, when, isLate, telHref, waHref, OPEN_STAGES, pkDayStart, resultLabel } from "@/lib/fmt";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { pkToday, verdict, ago, when, isLate, telHref, waHref, OPEN_STAGES, pkDayStart, resultLabel } from "@/lib/fmt";
 
 export const metadata = { title: "Next call" };
 
@@ -36,8 +37,9 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
       {err && <p className="lm-err lm-pad">{err}</p>}
       {!lead ? (
         <div className="card lm-empty">
+          <AutoRefresh seconds={20} />
           <b>Nothing to call right now.</b>
-          <p className="muted">{later ? `${later} more calls are due later today.` : "New leads show up here as soon as they come in."}</p>
+          <p className="muted">{later ? `${later} more calls are due later today.` : "New leads show up here by themselves. Keep this page open."}</p>
           <Link href="/leads/new" className="btn btn-sec"><Icon name="plus" /> Add a lead</Link>
         </div>
       ) : (
@@ -53,6 +55,9 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
             <div className="tags">
               {lead.calls_count === 0 ? <span className="tag tag-ai">New lead, {ago(lead.created_at)}</span> : <span className="tag">Call {lead.calls_count + 1}</span>}
               {isLate(lead) && <span className="tag tag-warn">Late: due {when(lead.next_action_at)}</span>}
+              {verdict(lead.ai_verdict) && <span className={`tag ${verdict(lead.ai_verdict)!.tone}`}>AI call: {verdict(lead.ai_verdict)!.label}</span>}
+              {lead.ai_callback && <span className="tag tag-ai">Asked for a call: {lead.ai_callback}</span>}
+              {lead.form_count > 1 && <span className="tag">Sent {lead.form_count} forms</span>}
               {lead.source && <span className="tag">{lead.source}</span>}
               {lead.pass_count > 0 && <span className="tag tag-warn">Passed on</span>}
             </div>
@@ -73,7 +78,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
             )}
           </section>
           <section className="card">
-            <LogCall leadId={lead.id} ret="/queue" />
+            <LogCall key={`${lead.id}-${lead.calls_count}`} leadId={lead.id} ret="/queue" today={pkToday()} plan={lead.plan_interest} />
           </section>
           {rest.length > 0 && (
             <section className="lm-upnext">

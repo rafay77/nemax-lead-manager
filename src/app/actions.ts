@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/supabase";
 import { requireAdmin, requireStaff } from "@/lib/auth";
-import { RESULTS, PLANS } from "@/lib/fmt";
+import { createHash, randomUUID } from "node:crypto";
+import { RESULTS, PLANS, PAY_METHODS, OPEN_STAGES } from "@/lib/fmt";
 
 const s = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -42,13 +43,19 @@ export async function logCall(f: FormData) {
   const next = closed ? null : pkTime(s(f, "next_at"));
   if (!closed && !next) back(ret, "Pick the next call date");
   if (next && new Date(next).getTime() < Date.now() - 5 * 60000) back(ret, "The next call date is in the past");
+  // Closed, paid: the proof goes in first, it is what makes the lead a client.
+  let clientId: number | null = null;
+  if (stage === "won" && f.get("proof") instanceof File && (f.get("proof") as File).size) {
+    const p = await savePayment(f, { lead: id });
+    if (p.error) back(ret, p.error);
+    clientId = p.clientId ?? null;
+  }
   const { error } = await sb.rpc("log_call", {
     p_lead: id, p_result: result, p_note: s(f, "note"), p_next: next, p_stage: stage, p_lost_reason: s(f, "lost_reason") || null,
   });
   if (error) back(ret, error.message);
   revalidatePath("/", "layout");
-  if (stage === "won") redirect(`/leads/${id}?won=1`);
-  redirect(ret);
+  redirect(clientId ? `/clients/${clientId}?ok=client` : ret);
 }
 
 export async function addNote(f: FormData) {
@@ -130,25 +137,72 @@ export async function deleteLead(f: FormData) {
 
 // ---- clients ------------------------------------------------------------------
 
-export async function convertToClient(f: FormData) {
+// Client record before the money is in: for the contract and the invoice. It counts as a client once a payment proof is added.
+export async function prepareClient(f: FormData) {
   await requireStaff();
   const sb = await db();
   const id = Number(s(f, "lead_id"));
-  const { data: existing } = await sb.from("clients").select("id").eq("lead_id", id).maybeSingle();
-  if (existing) redirect(`/clients/${existing.id}`);
-  const { data: l, error: e1 } = await sb.from("leads").select("*").eq("id", id).single();
-  if (e1 || !l) back(`/leads/${id}`, "Lead not found");
-  const plan = PLANS.find((p) => p.name.toLowerCase() === (l!.plan_interest ?? "").toLowerCase());
-  const { data, error } = await sb.from("clients").insert({
-    lead_id: id, business_name: l!.business_name || l!.name, contact_name: l!.name, phone: l!.phone, email: l!.email,
-    address: l!.address, city: l!.city, industry: l!.industry, owner_id: l!.owner_id,
-    plan: plan?.name ?? null, monthly_fee: plan?.monthly ?? null, setup_fee: plan?.setup ?? null,
-    start_date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date()),
-  }).select("id").single();
+  const { data: l } = await sb.from("leads").select("plan_interest").eq("id", id).maybeSingle();
+  const plan = PLANS.find((p) => p.name.toLowerCase() === (l?.plan_interest ?? "").toLowerCase());
+  const { data, error } = await sb.rpc("client_from_lead", { p_lead: id, p_plan: plan?.name ?? null, p_monthly: plan?.monthly || null, p_setup: plan ? plan.setup : null });
   if (error) back(`/leads/${id}`, error.message);
-  if (l!.stage !== "won") await sb.from("leads").update({ stage: "won", next_action_at: null }).eq("id", id);
   revalidatePath("/", "layout");
-  redirect(`/clients/${data!.id}?edit=1`);
+  redirect(`/clients/${data}?edit=1`);
+}
+
+// ---- payments ------------------------------------------------------------------
+
+const KINDS: [string, string, (b: Uint8Array) => boolean][] = [
+  ["image/jpeg", "jpg", (b) => b[0] === 0xff && b[1] === 0xd8],
+  ["image/png", "png", (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47],
+  ["image/webp", "webp", (b) => String.fromCharCode(...b.slice(8, 12)) === "WEBP"],
+  ["application/pdf", "pdf", (b) => String.fromCharCode(...b.slice(0, 4)) === "%PDF"],
+];
+
+async function savePayment(f: FormData, to: { lead?: number; client?: number }): Promise<{ error?: string; clientId?: number }> {
+  const me = await requireStaff();
+  const file = f.get("proof");
+  if (!(file instanceof File) || !file.size) return { error: "Add the payment screenshot or receipt" };
+  if (file.size > 4 * 1024 * 1024) return { error: "The file is over 4 MB. Send a screenshot instead" };
+  const amount = num(s(f, "amount"));
+  if (!amount || !(amount > 0)) return { error: "Enter the amount paid" };
+  const method = s(f, "method");
+  if (!PAY_METHODS.includes(method)) return { error: "Pick how they paid" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = KINDS.find(([, , is]) => is(bytes));
+  if (!kind) return { error: "Use a photo, a screenshot or a PDF" };
+  const sb = await db();
+  const path = `${me.id}/${randomUUID()}.${kind[1]}`;
+  const up = await sb.storage.from("payment-proofs").upload(path, bytes, { contentType: kind[0] });
+  if (up.error) return { error: "The proof file did not upload. Try again" };
+  const plan = PLANS.find((p) => p.name === s(f, "plan"));
+  const { data, error } = await sb.rpc("add_payment", {
+    p_lead: to.lead ?? null, p_client: to.client ?? null, p_invoice: Number(s(f, "invoice_id")) || null, p_amount: amount, p_method: method,
+    p_paid_on: s(f, "paid_on") || null, p_reference: s(f, "reference"), p_path: path, p_name: file.name.slice(0, 120),
+    p_hash: createHash("sha256").update(bytes).digest("hex"),
+    p_plan: plan?.name ?? null, p_monthly: num(s(f, "monthly_fee")), p_setup: num(s(f, "setup_fee")),
+  });
+  if (error) return { error: error.message };
+  const { data: row } = await sb.from("payments").select("client_id").eq("id", data).single();
+  revalidatePath("/", "layout");
+  return { clientId: row?.client_id ?? undefined };
+}
+
+export async function addPayment(f: FormData) {
+  const lead = Number(s(f, "lead_id")) || undefined, client = Number(s(f, "client_id")) || undefined;
+  const r = await savePayment(f, { lead, client });
+  if (r.error) back(client ? `/clients/${client}` : `/leads/${lead}?pay=1`, r.error);
+  redirect(`/clients/${r.clientId ?? client}?ok=${lead ? "client" : "payment"}`);
+}
+
+export async function reviewPayment(f: FormData) {
+  await requireAdmin();
+  const sb = await db();
+  const ok = s(f, "decision") === "ok";
+  const { error } = await sb.rpc("review_payment", { p_id: Number(s(f, "payment_id")), p_ok: ok, p_reason: s(f, "reason") || null });
+  if (error) back("/payments", error.message);
+  revalidatePath("/", "layout");
+  redirect(s(f, "return") || "/payments");
 }
 
 const CLIENT_FIELDS = ["business_name", "contact_name", "contact_title", "phone", "email", "address", "city", "industry", "ntn", "plan", "currency", "start_date", "status", "notes"];
@@ -168,6 +222,7 @@ export async function saveClient(f: FormData) {
     redirect(`/clients/${id}`);
   }
   row.owner_id = me.id;
+  row.status = "awaiting_payment"; // turns into a client when the payment proof is added
   const { data, error } = await sb.from("clients").insert(row).select("id").single();
   if (error) back("/clients/new", error.message);
   redirect(`/clients/${data!.id}`);
@@ -298,6 +353,8 @@ export async function updateUser(f: FormData) {
   if (f.has("active")) row.active = s(f, "active") === "1";
   if (f.has("role")) row.role = s(f, "role");
   if (f.has("name")) row.name = s(f, "name");
+  if (f.has("takes_leads")) row.takes_leads = s(f, "takes_leads") === "1";
+  if (f.has("call_target")) row.call_target = Math.min(500, Math.max(0, Math.round(num(s(f, "call_target")) ?? 0)));
   const { error } = await sb.from("profiles").update(row).eq("id", id);
   if (error) back("/team", error.message);
   if (s(f, "password")) {
@@ -332,12 +389,21 @@ export async function bulkReassign(f: FormData) {
   const sb = await db();
   const from = s(f, "from"), to = s(f, "to");
   if (!from || !to || from === to) back("/dashboard", "Pick two different reps");
-  const { error } = await sb.from("leads").update({ owner_id: to }).eq("owner_id", from).in("stage", ["new", "contacted", "follow_up", "qualified", "demo", "proposal"]);
+  const { error } = await sb.from("leads").update({ owner_id: to }).eq("owner_id", from).in("stage", OPEN_STAGES);
   if (error) back("/dashboard", error.message);
   revalidatePath("/", "layout");
   redirect("/dashboard?ok=moved");
 }
 
+// One "ad set id = name" per line, so the dashboard shows names instead of Meta's numbers.
+export async function saveAdNames(f: FormData) {
+  await requireAdmin();
+  const sb = await db();
+  const value = Object.fromEntries(s(f, "names").split("\n").map((l) => l.split("=").map((x) => x.trim())).filter((x) => x.length > 1 && x[0] && x[1]).map((x) => [x[0], x.slice(1).join("=")]));
+  const { error } = await sb.from("settings").upsert({ key: "ad_names", value });
+  if (error) back("/settings", error.message);
+  redirect("/settings?ok=saved");
+}
 
 export async function saveCompany(f: FormData) {
   await requireAdmin();

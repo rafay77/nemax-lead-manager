@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
-  experimental: { staleTimes: { dynamic: 0 } },
+  experimental: { staleTimes: { dynamic: 0 }, serverActions: { bodySizeLimit: "4.4mb" } },
   async headers() {
     return [{
       source: "/:path*",
