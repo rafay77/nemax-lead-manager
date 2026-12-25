@@ -51,7 +51,7 @@ export const PAY_STATUS: Record<string, { label: string; tone: string }> = {
 export const VERDICTS: Record<string, { label: string; tone: string }> = {
   booked: { label: "Booked", tone: "tag-ok" }, hot: { label: "Hot", tone: "tag-ok" }, callback: { label: "Wants a callback", tone: "tag-ai" }, warm: { label: "Warm", tone: "tag-ai" }, maybe: { label: "Maybe", tone: "" }, answered: { label: "Answered", tone: "" },
   incomplete: { label: "Call cut short", tone: "" }, not_interested: { label: "Not interested", tone: "" }, not_qualified: { label: "Not a fit", tone: "" },
-  wrong_number: { label: "Wrong number", tone: "" }, no_answer: { label: "No answer", tone: "" }, opt_out: { label: "Do not call", tone: "tag-warn" },
+  wrong_number: { label: "Wrong number", tone: "" }, no_answer: { label: "No answer", tone: "" }, skipped: { label: "Not called", tone: "" }, opt_out: { label: "Do not call", tone: "tag-warn" },
 };
 export const verdict = (v: string | null) => (v ? VERDICTS[v] ?? { label: v.replace(/_/g, " "), tone: "" } : null);
 
