@@ -1,10 +1,28 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { COOKIE, codeIsFresh } from "@/lib/session";
 
-// Keeps the sign-in fresh and sends anyone not signed in to /login.
+// What a page may load and run. Scripts need this request's one-time nonce, so injected code does not run.
+function rules(nonce: string, doc: boolean) {
+  const db = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const dev = process.env.NODE_ENV !== "production";
+  // The printable contract and invoice have one inline handler, window.print(), allowed by its hash.
+  const script = doc ? "'unsafe-hashes' 'sha256-MguIPR6qNR8D3B+eAlK+bIRTZe8t3wkOY4B/56Me9FU='" : `'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`;
+  return [
+    "default-src 'self'", `script-src ${script}`, "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com", `img-src 'self' data: blob: ${db}`, "connect-src 'self'",
+    "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+// Keeps the sign-in fresh, sends anyone not signed in to /login and anyone without a recent phone code to /login/code.
 export async function proxy(req: NextRequest) {
+  const p = req.nextUrl.pathname;
+  const csp = rules(btoa(crypto.randomUUID()), /^\/(contracts|invoices)\/\d+\/doc$/.test(p));
+  req.headers.set("content-security-policy", csp); // Next.js reads the nonce from here
   let res = NextResponse.next({ request: req });
   const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookieOptions: COOKIE,
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (list) => {
@@ -16,10 +34,13 @@ export async function proxy(req: NextRequest) {
   });
   const { data } = await sb.auth.getClaims();
   const user = data?.claims?.sub;
-  const p = req.nextUrl.pathname;
-  if (!user && p !== "/login" && !p.startsWith("/api/cron") && p !== "/api/intake") {
-    return NextResponse.redirect(new URL("/login", req.url));
+  const open = p === "/login" || p === "/login/code" || p.startsWith("/api/cron") || p === "/api/intake";
+  if (!open && (!user || !codeIsFresh(data?.claims))) {
+    const go = NextResponse.redirect(new URL(user ? "/login/code" : "/login", req.url));
+    res.cookies.getAll().forEach((c) => go.cookies.set(c));
+    return go;
   }
+  res.headers.set("content-security-policy", csp);
   return res;
 }
 

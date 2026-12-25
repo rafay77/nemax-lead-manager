@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { Shell } from "@/components/Shell";
-import { addUser, updateUser } from "@/app/actions";
+import { addUser, resetPhone, updateUser } from "@/app/actions";
 
 export const metadata = { title: "Team" };
 
@@ -13,7 +13,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
   return (
     <Shell me={me} active="Team" title="Team">
       {err && <p className="lm-err lm-pad">{err}</p>}
-      {ok && <p className="lm-ok lm-pad">{ok === "added" ? "Login created. Send the email and password to the rep." : "Saved."}</p>}
+      {ok && <p className="lm-ok lm-pad">{ok === "added" ? "Login created. Send the email and password to the rep. They link their phone at the first sign-in." : ok === "phone" ? "Phone unlinked and signed out. They link a phone again at the next sign-in." : "Saved."}</p>}
       <div className="settings lm-settings">
         <section className="card">
           <h3>Add a sales rep</h3>
@@ -22,7 +22,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
             <label className="lm-field"><span>Name</span><input name="name" required /></label>
             <label className="lm-field"><span>Phone</span><input name="phone" type="tel" /></label>
             <label className="lm-field"><span>Email (their login)</span><input name="email" type="email" required /></label>
-            <label className="lm-field"><span>Password (8+ characters)</span><input name="password" minLength={8} required /></label>
+            <label className="lm-field"><span>Password (12+ characters)</span><input name="password" minLength={12} required /></label>
             <label className="lm-field"><span>Role</span><select name="role" defaultValue="rep"><option value="rep">Sales rep</option><option value="admin">Admin</option></select></label>
             <div className="lm-field lm-end"><button className="btn btn-pri">Create login</button></div>
           </form>
@@ -46,8 +46,9 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
                     <label className="lm-tgt"><input name="call_target" type="number" min={0} max={500} defaultValue={p.call_target} /> calls a day</label>
                   </>
                 )}
-                <input name="password" placeholder="New password" minLength={8} className="lm-pw" />
+                <input name="password" placeholder="New password" minLength={12} className="lm-pw" />
                 <button className="btn btn-sec">Save</button>
+                {p.id !== me.id && <button className="btn btn-sec" formAction={resetPhone} formNoValidate>Lost phone</button>}
               </form>
             ))}
           </div>

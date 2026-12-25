@@ -2,15 +2,18 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "./supabase";
+import { codeIsFresh } from "./session";
 
 export type Role = "admin" | "rep" | "pending";
 export type Me = { id: string; name: string; email: string | null; role: Role };
+
 
 export const getMe = cache(async (): Promise<Me | null> => {
   const sb = await db();
   const { data: auth } = await sb.auth.getClaims();
   const uid = auth?.claims?.sub;
   if (!uid) return null;
+  if (!codeIsFresh(auth.claims)) redirect("/login/code");
   const email = (auth.claims.email as string | undefined) ?? null;
   const { data } = await sb.from("profiles").select("id,name,email,role,active").eq("id", uid).maybeSingle();
   if (!data || !data.active) return { id: uid, name: email ?? "", email, role: "pending" };

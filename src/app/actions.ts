@@ -19,7 +19,26 @@ const back = (path: string, err?: string) => redirect(err ? `${path}${path.inclu
 export async function signIn(f: FormData) {
   const sb = await db();
   const { error } = await sb.auth.signInWithPassword({ email: s(f, "email").toLowerCase(), password: s(f, "password") });
-  if (error) back("/login", "Wrong email or password");
+  if (error) back("/login", error.status === 429 ? "Too many tries. Wait a few minutes." : "Wrong email or password");
+  redirect("/login/code");
+}
+
+// First sign-in: a new secret for the authenticator app. Half-finished setups are cleared first.
+export async function startCode(): Promise<{ id: string; qr: string; secret: string } | { err: string }> {
+  const sb = await db();
+  const { data: f, error: e1 } = await sb.auth.mfa.listFactors();
+  if (e1) return { err: "Your sign-in ran out. Reload the page." };
+  if (f.totp.length) return { err: "Your phone is already linked. Reload the page." };
+  for (const x of f.all) await sb.auth.mfa.unenroll({ factorId: x.id });
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: "totp", issuer: "Nemax Leads", friendlyName: "Phone" });
+  if (error) return { err: error.message };
+  return { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+}
+
+export async function checkCode(factorId: string, code: string): Promise<{ err: string } | void> {
+  const sb = await db();
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\D/g, "") });
+  if (error) return { err: error.status === 429 ? "Too many tries. Wait a few minutes." : "That code did not work. Type the newest one." };
   redirect("/");
 }
 
@@ -363,6 +382,15 @@ export async function updateUser(f: FormData) {
   }
   revalidatePath("/team");
   redirect("/team?ok=saved");
+}
+
+// Lost or new phone: the person links a phone again at the next sign-in.
+export async function resetPhone(f: FormData) {
+  await requireAdmin();
+  const sb = await db();
+  const { error } = await sb.rpc("admin_reset_phone", { p_user: s(f, "user_id") });
+  if (error) back("/team", error.message);
+  redirect("/team?ok=phone");
 }
 
 export async function saveTemplate(f: FormData) {
