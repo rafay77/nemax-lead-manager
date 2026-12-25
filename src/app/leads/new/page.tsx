@@ -18,9 +18,9 @@ export default async function NewLead({ searchParams }: { searchParams: Promise<
         {err && <p className="lm-err">{err}</p>}
         <LeadFields full={false} />
         {me.role === "admin" && (
-          <label className="lm-field"><span>Give to</span>
+          <label className="lm-field"><span>Lead handler</span>
             <select name="owner_id" defaultValue="">
-              <option value="">Next rep in turn</option>
+              <option value="">Nobody yet, anyone can acquire it</option>
               {reps!.map((r) => <option key={r.id} value={r.id}>{r.name}{r.role === "admin" ? " (admin)" : ""}</option>)}
             </select>
           </label>

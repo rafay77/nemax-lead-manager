@@ -85,6 +85,28 @@ export async function logCall(f: FormData) {
   redirect(clientId ? `/clients/${clientId}?ok=client` : ret);
 }
 
+// Take charge of a free lead. The database lets only one person win.
+export async function acquireLead(f: FormData) {
+  await requireStaff();
+  const sb = await db();
+  const id = Number(s(f, "lead_id"));
+  const ret = inApp(s(f, "return"), `/leads/${id}`);
+  const { error } = await sb.rpc("acquire_lead", { p_lead: id });
+  revalidatePath("/", "layout");
+  if (error) back(ret, error.message);
+  redirect(ret);
+}
+
+export async function releaseLead(f: FormData) {
+  await requireStaff();
+  const sb = await db();
+  const id = Number(s(f, "lead_id"));
+  const { error } = await sb.rpc("release_lead", { p_lead: id });
+  if (error) back(`/leads/${id}`, error.message);
+  revalidatePath("/", "layout");
+  redirect(`/leads/${id}`);
+}
+
 export async function addNote(f: FormData) {
   const me = await requireStaff();
   const sb = await db();
@@ -170,6 +192,7 @@ export async function saveService(f: FormData) {
   redirect(`/clients/${id}?ok=saved`);
 }
 
+const NOT_YOURS = "Press Acquire first. Only the lead handler and the admin can change a lead";
 const LEAD_FIELDS = ["name", "phone", "email", "business_name", "industry", "city", "address", "website", "source", "campaign", "form_answer", "ai_summary", "plan_interest", "notes"];
 
 export async function createLead(f: FormData) {
@@ -194,8 +217,9 @@ export async function updateLead(f: FormData) {
   const row: Record<string, unknown> = {};
   for (const k of LEAD_FIELDS) if (f.has(k)) row[k] = orNull(s(f, k));
   if (f.has("name")) row.name = s(f, "name");
-  const { error } = await sb.from("leads").update(row).eq("id", id);
+  const { data: done, error } = await sb.from("leads").update(row).eq("id", id).select("id");
   if (error) back(`/leads/${id}?edit=1`, error.code === "23505" ? "Another lead already has this phone number" : error.message);
+  if (!done?.length) back(`/leads/${id}`, NOT_YOURS);
   redirect(`/leads/${id}`);
 }
 
@@ -203,8 +227,9 @@ export async function setStage(id: number, stage: string) {
   const me = await requireStaff();
   const sb = await db();
   const { data: old } = await sb.from("leads").select("stage").eq("id", id).single();
-  const { error } = await sb.from("leads").update({ stage, ...(["won", "lost", "not_qualified"].includes(stage) ? { next_action_at: null } : {}) }).eq("id", id);
+  const { data: done, error } = await sb.from("leads").update({ stage, ...(["won", "lost", "not_qualified"].includes(stage) ? { next_action_at: null } : {}) }).eq("id", id).select("id");
   if (error) return { error: error.message };
+  if (!done?.length) return { error: NOT_YOURS };
   await sb.from("activities").insert({ lead_id: id, user_id: me.id, kind: "stage", note: `${old?.stage ?? ""} → ${stage}` });
   revalidatePath("/", "layout");
   return { ok: true };
@@ -453,7 +478,6 @@ export async function updateUser(f: FormData) {
   if (f.has("active")) row.active = s(f, "active") === "1";
   if (f.has("role")) row.role = s(f, "role");
   if (f.has("name")) row.name = s(f, "name");
-  if (f.has("takes_leads")) row.takes_leads = s(f, "takes_leads") === "1";
   if (f.has("call_target")) row.call_target = Math.min(500, Math.max(0, Math.round(num(s(f, "call_target")) ?? 0)));
   const { error } = await sb.from("profiles").update(row).eq("id", id);
   if (error) back("/team", error.message);
@@ -497,8 +521,8 @@ export async function bulkReassign(f: FormData) {
   await requireAdmin();
   const sb = await db();
   const from = s(f, "from"), to = s(f, "to");
-  if (!from || !to || from === to) back("/dashboard", "Pick two different reps");
-  const { error } = await sb.from("leads").update({ owner_id: to }).eq("owner_id", from).in("stage", OPEN_STAGES);
+  if (!from || !to || from === to) back("/dashboard", "Pick two different people");
+  const { error } = await sb.from("leads").update({ owner_id: to === "free" ? null : to }).eq("owner_id", from).in("stage", OPEN_STAGES);
   if (error) back("/dashboard", error.message);
   revalidatePath("/", "layout");
   redirect("/dashboard?ok=moved");

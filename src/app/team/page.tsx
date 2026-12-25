@@ -17,7 +17,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
       <div className="settings lm-settings">
         <section className="card">
           <h3>Add a sales rep</h3>
-          <p className="muted">They sign in with this email and password. New leads are shared between active reps in turn.</p>
+          <p className="muted">They sign in with this email and password. They see every lead, the same as you, and press Acquire to take one.</p>
           <form action={addUser} className="lm-grid2">
             <label className="lm-field"><span>Name</span><input name="name" required /></label>
             <label className="lm-field"><span>Phone</span><input name="phone" type="tel" /></label>
@@ -41,10 +41,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
                   <option value="1">Active</option><option value="0">Switched off</option>
                 </select>
                 {p.role === "rep" && (
-                  <>
-                    <select name="takes_leads" defaultValue={p.takes_leads ? "1" : "0"} className="lm-select"><option value="1">Gets new leads</option><option value="0">No new leads</option></select>
-                    <label className="lm-tgt"><input name="call_target" type="number" min={0} max={500} defaultValue={p.call_target} /> calls a day</label>
-                  </>
+                  <label className="lm-tgt"><input name="call_target" type="number" min={0} max={500} defaultValue={p.call_target} /> calls a day</label>
                 )}
                 <input name="password" placeholder="New password" minLength={12} className="lm-pw" />
                 <button className="btn btn-sec">Save</button>
@@ -52,7 +49,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
               </form>
             ))}
           </div>
-          <p className="muted">New leads go in turn to every rep who gets new leads. If nobody does, they come to you. Move open leads between reps from the dashboard.</p>
+          <p className="muted">Everyone sees every lead at the same moment. Whoever presses Acquire is the lead handler. You can give a lead to someone on its page, or move all of a person's leads on the dashboard.</p>
         </section>
       </div>
     </Shell>

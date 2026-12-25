@@ -37,12 +37,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const days = PERIODS.some((p) => String(p.d) === sp.days) ? Number(sp.days) : 30;
   const sb = await db();
-  const [{ data, error }, { data: names }] = await Promise.all([
+  const [{ data, error }, { data: names }, { data: counts }] = await Promise.all([
     sb.rpc("admin_dashboard", { p_days: days }),
     sb.from("settings").select("value").eq("key", "ad_names").maybeSingle(),
+    sb.rpc("lead_counts"),
   ]);
   if (error || !data) return <Shell me={me} active="Dashboard" title="Dashboard"><p className="lm-err">The numbers did not load: {error?.message}</p></Shell>;
-  const D = data as Data, k = D.kpi, adNames = (names?.value ?? {}) as Record<string, string>;
+  const D = data as Data, k = D.kpi, lc = (counts ?? {}) as Record<string, number>, adNames = (names?.value ?? {}) as Record<string, string>;
 
   // Up to a month: one column a day. Longer: one a week.
   const size = days > 31 ? 7 : 1;
@@ -60,9 +61,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ];
   const todo = [
     { n: k.pending_n, text: `payment${k.pending_n === 1 ? "" : "s"} to check, ${money(k.pending_sum)}`, href: "/payments" },
-    { n: k.uncalled, text: `new lead${k.uncalled === 1 ? "" : "s"} never called`, href: "/leads?stage=new" },
+    { n: lc.idle ?? 0, text: `lead${lc.idle === 1 ? "" : "s"} idle, nobody on ${lc.idle === 1 ? "it" : "them"}`, href: "/leads?view=idle" },
+    { n: lc.waiting ?? 0, text: "taken but not called yet", href: "/leads?view=waiting" },
+    { n: lc.working ?? 0, text: "being worked on", href: "/leads?view=working" },
     { n: k.late, text: `call${k.late === 1 ? "" : "s"} more than 30 min late`, href: "/leads?view=late" },
-    { n: k.unowned, text: `lead${k.unowned === 1 ? "" : "s"} with no lead handler`, href: "/leads?owner=none" },
   ].filter((t) => t.n > 0);
   const reps = D.reps;
 
@@ -122,14 +124,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         )}
 
         <section className="card lm-span2">
-          <div className="card-h"><div><b>Sales reps</b><div className="card-s">Tap a name for their own page. First call = middle time from getting a lead to calling it.</div></div><Link href="/team" className="link">Manage team</Link></div>
+          <div className="card-h"><div><b>Sales reps</b><div className="card-s">Tap a name for their own page. First call = middle time from acquiring a lead to calling it.</div></div><Link href="/team" className="link">Manage team</Link></div>
           <div className="lm-table-wrap">
             <table className="lm-table lm-num">
               <thead><tr><th>Rep</th><th>Calls today</th><th>Never called</th><th>Late</th><th>Open leads</th><th>Calls</th><th>Reached</th><th>First call</th><th>Clients</th><th>Money received</th></tr></thead>
               <tbody>
                 {reps.map((r) => (
                   <tr key={r.id}>
-                    <td><Link href={`/me?rep=${r.id}`}><b>{r.name}</b></Link>{r.role === "admin" && <span className="tag">admin</span>}{!r.active ? <span className="tag">off</span> : r.role === "rep" && !r.takes_leads && <span className="tag">no new leads</span>}</td>
+                    <td><Link href={`/me?rep=${r.id}`}><b>{r.name}</b></Link>{r.role === "admin" && <span className="tag">admin</span>}{!r.active ? <span className="tag">off</span> : null}</td>
                     <td>{r.role === "rep" && r.target > 0 ? <span className="lm-target"><Meter value={r.calls_today} max={r.target} />{r.calls_today} / {r.target}</span> : r.calls_today}</td>
                     <td><Link href={`/leads?owner=${r.id}&stage=new`}>{r.uncalled}</Link></td>
                     <td className={r.late ? "lm-warn" : ""}><Link href={`/leads?owner=${r.id}&view=late`}>{r.late}</Link></td>
@@ -146,7 +148,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <span className="muted">Move all open leads from</span>
               <select name="from" className="lm-select">{reps.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
               <span className="muted">to</span>
-              <select name="to" className="lm-select" defaultValue={reps[1].id}>{reps.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <select name="to" className="lm-select" defaultValue={reps[1].id}>{reps.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}<option value="free">Free for everyone</option></select>
               <button className="btn btn-sec">Move</button>
             </form>
           )}

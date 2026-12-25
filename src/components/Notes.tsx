@@ -35,7 +35,7 @@ export function Notes({ leadId, title, count, last }: { leadId: number; title: s
         <div className="lm-dialog-b">
           <div className="card-h"><b>Notes: {title}</b><button type="button" className="btn btn-sec" onClick={() => box.current?.close()}>Close</button></div>
           <form action={(f) => start(async () => { show(await addNoteTo(leadId, String(f.get("note") ?? ""))); })}>
-            <label className="lm-field"><span>New note. You and the admin or rep both see it.</span><textarea name="note" rows={3} required maxLength={3000} /></label>
+            <label className="lm-field"><span>New note. Everyone on the team sees it.</span><textarea name="note" rows={3} required maxLength={3000} /></label>
             <div className="set-actions lm-mt"><button className="btn btn-pri" disabled={busy}>{busy && notes ? "Saving…" : "Add note"}</button></div>
           </form>
           {err && <p className="lm-err">{err}</p>}

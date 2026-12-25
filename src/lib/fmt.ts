@@ -85,6 +85,14 @@ export const isLate = (l: { next_action_at: string | null; stage: string }) =>
 export const isDue = (l: { next_action_at: string | null; stage: string }) =>
   !!l.next_action_at && !CLOSED_STAGES.includes(l.stage as Stage) && new Date(l.next_action_at).getTime() <= Date.now();
 
+// Who is on a lead. No handler: idle. Taken but not called yet: waiting. Otherwise being worked on.
+export function handling(l: { owner_id: string | null; assigned_at: string | null; created_at: string; last_contact_at: string | null; handler_called: boolean; stage: string }, who: string) {
+  if (CLOSED_STAGES.includes(l.stage as Stage)) return l.owner_id ? { state: "closed", text: who, tone: "" } : null;
+  if (!l.owner_id) return { state: "idle", text: `Idle, came in ${ago(l.created_at)}`, tone: "tag-warn" };
+  if (!l.handler_called) return { state: "waiting", text: `${who} took it ${ago(l.assigned_at)}, no call yet`, tone: "tag-ai" };
+  return { state: "working", text: `${who} ${who === "You" ? "are" : "is"} on it${l.last_contact_at ? `, called ${ago(l.last_contact_at)}` : ""}`, tone: "tag-ok" };
+}
+
 // "Today" boundaries in Pakistan time, as ISO strings.
 export function pkDayStart(offsetDays = 0): string {
   const parts = dtf({ year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(Date.now() + offsetDays * 864e5));

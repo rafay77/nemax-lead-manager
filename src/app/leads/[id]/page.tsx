@@ -6,13 +6,15 @@ import { Shell, StageTag } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { LogCall } from "@/components/LogCall";
 import { LeadFields } from "@/components/LeadFields";
-import { addNote, addPayment, prepareClient, deleteLead, reassign, setStageForm, updateLead } from "@/app/actions";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { Acquire } from "@/components/Acquire";
+import { releaseLead, addNote, addPayment, prepareClient, deleteLead, reassign, setStageForm, updateLead } from "@/app/actions";
 import { PaymentFields } from "@/components/PaymentFields";
 import { NoteList } from "@/components/Notes";
 import { MeetingForm, type Meeting } from "@/components/MeetingForm";
 import { MeetingRow } from "@/components/MeetingRow";
 import { SubmitButton } from "@/components/SubmitButton";
-import { STAGES, when, ago, isLate, telHref, waHref, resultLabel, dateOnly, pkToday, verdict } from "@/lib/fmt";
+import { handling, STAGES, when, ago, isLate, telHref, waHref, resultLabel, dateOnly, pkToday, verdict } from "@/lib/fmt";
 
 export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; edit?: string; pay?: string }> }) {
   const me = await requireStaff();
@@ -30,18 +32,22 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   ]);
   const team = (people ?? []) as { id: string; name: string; role: string; active?: boolean }[];
   const who = (uid: string | null) => team.find((p) => p.id === uid)?.name ?? (uid ? "Teammate" : "System");
+  const mine = lead.owner_id === me.id, free = !lead.owner_id;
+  const canWork = !free && (mine || me.role === "admin"); // the handler, or the admin helping on a lead that has one
+  const h = handling(lead, mine ? "You" : who(lead.owner_id));
   const ai = verdict(lead.ai_verdict);
   const paid = !!client && client.status !== "awaiting_payment";
   const info: [string, string | null][] = [
     ["Phone", lead.phone], ["Email", lead.email], ["Business", lead.business_name], ["Industry", lead.industry], ["City", lead.city],
     ["Address", lead.address], ["Website", lead.website], ["Plan interest", lead.plan_interest], ["Source", lead.source],
-    ...(me.role === "admin" ? [["Campaign", lead.campaign], ["Ad set", lead.ad_set], ["Ad", lead.ad]] as [string, string | null][] : []), ["Forms sent", lead.form_count > 1 ? String(lead.form_count) : null], ["Lead handler", who(lead.owner_id)], ["Added", `${dateOnly(lead.created_at)} (${ago(lead.created_at)})`],
+    ...(me.role === "admin" ? [["Campaign", lead.campaign], ["Ad set", lead.ad_set], ["Ad", lead.ad]] as [string, string | null][] : []), ["Forms sent", lead.form_count > 1 ? String(lead.form_count) : null], ["Lead handler", free ? "Nobody yet" : who(lead.owner_id)], ["Added", `${dateOnly(lead.created_at)} (${ago(lead.created_at)})`],
     ["Calls", String(lead.calls_count)], ["Last result", resultLabel(lead.last_result)], ["Lost reason", lead.lost_reason],
   ];
 
   return (
     <Shell me={me} active="Leads" title={<span className="lm-ell">{lead.name || "Lead"}</span>}
       actions={<Link href="/leads" className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
+      {!edit && !pay && <AutoRefresh seconds={12} />}
       {err && <p className="lm-err lm-pad">{err}</p>}
       <div className="lm-two">
         <div className="lm-col">
@@ -54,15 +60,17 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               <StageTag stage={lead.stage} />
             </div>
             <div className="tags">
+              {h && <span className={`tag ${h.tone}`}>{h.text}</span>}
               {lead.next_action_at && <span className={`tag ${isLate(lead) ? "tag-warn" : ""}`}><Icon name="clock" size={11} /> Next call {when(lead.next_action_at)}</span>}
               {ai && <span className={`tag ${ai.tone}`}>AI call: {ai.label}</span>}
               {lead.ai_callback && <span className="tag tag-ai">Asked for a call: {lead.ai_callback}</span>}
-              {client && <Link href={`/clients/${client.id}`} className={`tag ${client.status === "awaiting_payment" ? "tag-warn" : "tag-ok"}`}>{client.status === "awaiting_payment" ? "Waiting for payment" : `Client ${client.code}`}</Link>}
+              {client && canWork && <Link href={`/clients/${client.id}`} className={`tag ${client.status === "awaiting_payment" ? "tag-warn" : "tag-ok"}`}>{client.status === "awaiting_payment" ? "Waiting for payment" : `Client ${client.code}`}</Link>}
             </div>
-            <div className="lm-callbar">
+            {free && lead.stage !== "won" && <Acquire leadId={lead.id} ret={`/leads/${lead.id}`} big />}
+            {canWork && <div className="lm-callbar">
               <a href={telHref(lead.phone)} className="btn btn-pri lm-call"><Icon name="phone" /> Call {lead.phone}</a>
               <a href={waHref(lead.phone)} target="_blank" rel="noreferrer" className="btn btn-sec btn-icon" title="WhatsApp"><Icon name="wa" /></a>
-            </div>
+            </div>}
             {lead.ai_summary && <div className="lm-sum"><div className="eyebrow">AI summary</div><p>{lead.ai_summary}</p>{lead.ai_recording?.startsWith("https://") && <a href={lead.ai_recording} target="_blank" rel="noreferrer" className="callcard-link">Play the AI call</a>}</div>}
             {lead.ai_transcript?.startsWith("https://") && <a href={lead.ai_transcript} target="_blank" rel="noreferrer" className="callcard-link">Read the AI call</a>}
             {lead.ai_details && <div className="lm-sum lm-sum-plain"><div className="eyebrow">From the AI call</div><p className="lm-pre">{lead.ai_details}</p></div>}
@@ -70,8 +78,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           </section>
 
           <section className="card">
-            <div className="card-h"><b>Business info</b>{!edit && <Link href={`/leads/${lead.id}?edit=1`} className="link"><Icon name="edit" size={14} /> Edit</Link>}</div>
-            {edit ? (
+            <div className="card-h"><b>Business info</b>{!edit && (canWork || me.role === "admin") && <Link href={`/leads/${lead.id}?edit=1`} className="link"><Icon name="edit" size={14} /> Edit</Link>}</div>
+            {edit && (canWork || me.role === "admin") ? (
               <form action={updateLead}>
                 <input type="hidden" name="lead_id" value={lead.id} />
                 <LeadFields lead={lead} />
@@ -85,7 +93,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             )}
           </section>
 
-          <section className="card" id="pay">
+          {canWork && <section className="card" id="pay">
             <div className="card-h"><div><b>{paid ? "Client" : "Make them a client"}</b>{!paid && <div className="card-s">Needs the payment screenshot or receipt. Contract and invoice can go out before that.</div>}</div></div>
             <div className="lm-convert">
               {client ? <Link href={`/clients/${client.id}`} className="btn btn-sec"><Icon name="brief" /> {paid ? "Open client" : "Contract and invoice"}</Link>
@@ -101,9 +109,9 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                 </details>
               )}
             </div>
-          </section>
+          </section>}
 
-          <section className="card">
+          {(canWork || me.role === "admin") && <section className="card">
             <div className="card-h"><b>Stage and lead handler</b></div>
             <form action={setStageForm} className="set-inline">
               <input type="hidden" name="lead_id" value={lead.id} />
@@ -121,17 +129,19 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               </form>
             )}
             <div className="set-actions lm-mt">
+              {canWork && !client && <form action={releaseLead}><input type="hidden" name="lead_id" value={lead.id} /><button className="btn btn-sec">Release for others</button></form>}
               {me.role === "admin" && (
                 <form action={deleteLead}><input type="hidden" name="lead_id" value={lead.id} /><button className="link danger">Delete lead</button></form>
               )}
             </div>
-          </section>
+          </section>}
         </div>
 
         <div className="lm-col">
-          <section className="card"><div className="card-h"><b>Log a call</b></div><LogCall leadId={lead.id} ret={`/leads/${lead.id}`} today={pkToday()} paid={paid} plan={lead.plan_interest} /></section>
+          <section className="card"><div className="card-h"><b>Log a call</b></div>{canWork ? <LogCall leadId={lead.id} ret={`/leads/${lead.id}`} today={pkToday()} paid={paid} plan={lead.plan_interest} />
+            : <p className="muted">{free ? "Press Acquire to take charge. Calls, meetings and payment proof open then." : `${who(lead.owner_id)} is the lead handler. You can still add a note.`}</p>}</section>
           <section className="card" id="notes">
-            <div className="card-h"><div><b>Notes</b><div className="card-s">The rep and the admin both see and add these.</div></div></div>
+            <div className="card-h"><div><b>Notes</b><div className="card-s">Everyone on the team sees and adds these.</div></div></div>
             <form action={addNote} className="set-inline">
               <input type="hidden" name="lead_id" value={lead.id} />
               <input name="note" placeholder="Add a note" aria-label="Add a note" required maxLength={3000} />
@@ -139,14 +149,14 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             </form>
             <NoteList notes={(noteRows ?? []).map((n) => ({ id: n.id, who: n.user_id ? who(n.user_id) : "From the lead sheet", admin: team.find((p) => p.id === n.user_id)?.role === "admin", at: when(n.created_at), note: n.note ?? "" }))} />
           </section>
-          <section className="card" id="meetings">
+          {canWork && <section className="card" id="meetings">
             <div className="card-h"><b>Meetings</b></div>
             <details>
               <summary className="btn btn-pri"><Icon name="cal" /> Schedule a meeting</summary>
               <MeetingForm leadId={lead.id} ret={`/leads/${lead.id}`} />
             </details>
             {((meets ?? []) as Meeting[]).map((m) => <MeetingRow key={m.id} m={m} ret={`/leads/${lead.id}`} />)}
-          </section>
+          </section>}
           <section className="card">
             <div className="card-h"><b>History</b></div>
             <ol className="lm-tl">

@@ -292,6 +292,13 @@
 .lm-notebtn.has { background: rgba(241,196,58,.12); border: 1px solid rgba(214,170,40,.35); color: var(--nx-ink); }
 .lm-notebtn svg { flex: none; } .lm-notebtn:hover { border-color: rgba(19,21,21,.35); }
 .lm-cardw > .lm-notebtn { right: auto; }
+.lm-tabn { margin-left: 6px; font-size: 11.5px; opacity: .7; font-variant-numeric: tabular-nums; }
+.lm-acq-b { background: #0f5c40; color: #fff; }
+.lm-cardw > .lm-acq { position: absolute; right: 12px; bottom: 8px; }
+.lm-cardw > .lm-acq .lm-acq-b, .lm-card .lm-acq-b { height: 32px; min-height: 32px; padding: 0 14px; font-size: 13px; }
+.lm-free > .lm-notebtn { max-width: calc(100% - 150px); }
+.lm-card .lm-acq { margin-top: 8px; }
+.lm-acq-big { margin: 16px 0 4px; } .lm-acq-big .lm-acq-b { width: 100%; height: 52px; font-size: 16px; }
 .lm-dialog { margin: auto; border: 0; padding: 0; border-radius: 24px; width: min(480px, calc(100vw - 28px)); max-height: 84vh; box-shadow: 0 30px 80px rgba(19,21,21,.25); color: var(--nx-ink); }
 .lm-dialog::backdrop { background: rgba(19,21,21,.28); }
 .lm-dialog-b { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; cursor: default; }
