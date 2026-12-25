@@ -21,7 +21,12 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
     sb.from("activities").select("id", { count: "exact", head: true }).eq("user_id", me.id).eq("kind", "call").gte("created_at", pkDayStart()),
   ]);
   // New, never-called leads first (speed to lead), then late follow-ups, oldest first.
-  const list = (due ?? []).sort((a, b) => (a.calls_count === 0 ? 0 : 1) - (b.calls_count === 0 ? 0 : 1) || a.next_action_at.localeCompare(b.next_action_at));
+  // Whoever just finished an AI call comes first, newest on top: they are easiest to reach now.
+  const fresh = (l: { ai_called_at: string | null; last_contact_at: string | null }) => {
+    const t = l.ai_called_at ? Date.parse(l.ai_called_at) : 0;
+    return t > Date.parse(now) - 3 * 3600_000 && !(l.last_contact_at && Date.parse(l.last_contact_at) > t) ? t : 0;
+  };
+  const list = (due ?? []).sort((a, b) => fresh(b) - fresh(a) || (a.calls_count === 0 ? 0 : 1) - (b.calls_count === 0 ? 0 : 1) || a.next_action_at.localeCompare(b.next_action_at));
   const lead = list[0];
   const rest = list.slice(1, 8);
   const { data: acts } = lead
