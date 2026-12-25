@@ -66,7 +66,7 @@ export async function logCall(f: FormData) {
   const result = s(f, "result");
   if (!RESULTS.some((r) => r.id === result)) back(ret, "Pick what happened on the call");
   const stage = s(f, "stage") || RESULTS.find((r) => r.id === result)!.stage;
-  const closed = ["won", "lost", "not_qualified"].includes(stage);
+  const closed = ["won", "lost", "not_qualified", "trash"].includes(stage);
   const next = closed ? null : pkTime(s(f, "next_at"));
   if (!closed && !next) back(ret, "Pick the next call date");
   if (next && new Date(next).getTime() < Date.now() - 5 * 60000) back(ret, "The next call date is in the past");
@@ -227,7 +227,13 @@ export async function setStage(id: number, stage: string) {
   const me = await requireStaff();
   const sb = await db();
   const { data: old } = await sb.from("leads").select("stage").eq("id", id).single();
-  const { data: done, error } = await sb.from("leads").update({ stage, ...(["won", "lost", "not_qualified"].includes(stage) ? { next_action_at: null } : {}) }).eq("id", id).select("id");
+  if (stage === "trash" || old?.stage === "trash") {
+    const { error } = await sb.rpc("move_trash", { p_lead: id, p_stage: stage });
+    if (error) return { error: error.message };
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
+  const { data: done, error } = await sb.from("leads").update({ stage, ...(["won", "lost", "not_qualified", "trash"].includes(stage) ? { next_action_at: null } : {}) }).eq("id", id).select("id");
   if (error) return { error: error.message };
   if (!done?.length) return { error: NOT_YOURS };
   await sb.from("activities").insert({ lead_id: id, user_id: me.id, kind: "stage", note: `${old?.stage ?? ""} → ${stage}` });

@@ -3,7 +3,7 @@ import { db } from "@/lib/supabase";
 import { Shell } from "@/components/Shell";
 import { Board } from "@/components/Board";
 import { AutoRefresh } from "@/components/AutoRefresh";
-import { handling, OPEN_STAGES, when, isLate, verdict } from "@/lib/fmt";
+import { handling, OPEN_STAGES, CLOSED_STAGES, when, isLate, verdict } from "@/lib/fmt";
 
 export const metadata = { title: "Board" };
 
@@ -14,7 +14,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const cols = "id,name,business_name,city,stage,next_action_at,owner_id,ai_verdict,note_count,last_note,assigned_at,created_at,last_contact_at,handler_called";
   let open = sb.from("leads").select(cols).in("stage", OPEN_STAGES).order("next_action_at", { nullsFirst: false }).limit(600);
-  let closed = sb.from("leads").select(cols).in("stage", ["won", "lost", "not_qualified"]).gte("updated_at", since).order("updated_at", { ascending: false }).limit(200);
+  let closed = sb.from("leads").select(cols).in("stage", CLOSED_STAGES).gte("updated_at", since).order("updated_at", { ascending: false }).limit(400);
   if (owner === "none") { open = open.is("owner_id", null); closed = closed.is("owner_id", null); }
   else if (owner) { open = open.eq("owner_id", owner); closed = closed.eq("owner_id", owner); }
   const [{ data: a }, { data: b }, { data: people }] = await Promise.all([open, closed, sb.rpc("staff_names")]);
@@ -38,7 +38,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         </form>
       )}>
       <AutoRefresh seconds={12} />
-      <p className="muted lm-pad">Acquire a lead to move it. Closed columns show the last 30 days.</p>
+      <p className="muted lm-pad">Acquire a lead to move it. Any free lead can go straight to Trash. Closed columns show the last 30 days.</p>
       <Board cards={cards} />
     </Shell>
   );

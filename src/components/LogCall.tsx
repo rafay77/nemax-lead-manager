@@ -23,7 +23,7 @@ const QUICK: { label: string; at: () => string }[] = [
   { label: "In 3 days", at: () => pkAt(3, 11) },
   { label: "Next week", at: () => pkAt(7, 11) },
 ];
-const CLOSED = ["won", "lost", "not_qualified"];
+const CLOSED = ["won", "lost", "not_qualified", "trash"];
 
 export function LogCall({ leadId, ret, compact, today, paid, plan }: { leadId: number; ret: string; compact?: boolean; today: string; paid?: boolean; plan?: string | null }) {
   const [result, setResult] = useState("");

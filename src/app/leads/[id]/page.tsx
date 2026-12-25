@@ -66,7 +66,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               {lead.ai_callback && <span className="tag tag-ai">Asked for a call: {lead.ai_callback}</span>}
               {client && canWork && <Link href={`/clients/${client.id}`} className={`tag ${client.status === "awaiting_payment" ? "tag-warn" : "tag-ok"}`}>{client.status === "awaiting_payment" ? "Waiting for payment" : `Client ${client.code}`}</Link>}
             </div>
-            {free && lead.stage !== "won" && <Acquire leadId={lead.id} ret={`/leads/${lead.id}`} big />}
+            {free && lead.stage !== "won" && lead.stage !== "trash" && <Acquire leadId={lead.id} ret={`/leads/${lead.id}`} big />}
             {canWork && <div className="lm-callbar">
               <a href={telHref(lead.phone)} className="btn btn-pri lm-call"><Icon name="phone" /> Call {lead.phone}</a>
               <a href={waHref(lead.phone)} target="_blank" rel="noreferrer" className="btn btn-sec btn-icon" title="WhatsApp"><Icon name="wa" /></a>
@@ -111,13 +111,13 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             </div>
           </section>}
 
-          {(canWork || me.role === "admin") && <section className="card">
+          {(canWork || free || me.role === "admin") && <section className="card">
             <div className="card-h"><b>Stage and lead handler</b></div>
-            <form action={setStageForm} className="set-inline">
+            {(canWork || me.role === "admin") && <form action={setStageForm} className="set-inline">
               <input type="hidden" name="lead_id" value={lead.id} />
               <select name="stage" defaultValue={lead.stage} className="lm-select">{STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
               <button className="btn btn-sec">Move</button>
-            </form>
+            </form>}
             {me.role === "admin" && (
               <form action={reassign} className="set-inline lm-mt">
                 <input type="hidden" name="lead_id" value={lead.id} />
@@ -129,6 +129,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               </form>
             )}
             <div className="set-actions lm-mt">
+              {lead.stage !== "won" && <form action={setStageForm}><input type="hidden" name="lead_id" value={lead.id} /><input type="hidden" name="stage" value={lead.stage === "trash" ? "new" : "trash"} /><button className="btn btn-sec">{lead.stage === "trash" ? "Take out of Trash" : "Move to Trash"}</button></form>}
               {canWork && !client && <form action={releaseLead}><input type="hidden" name="lead_id" value={lead.id} /><button className="btn btn-sec">Release for others</button></form>}
               {me.role === "admin" && (
                 <form action={deleteLead}><input type="hidden" name="lead_id" value={lead.id} /><button className="link danger">Delete lead</button></form>
@@ -139,7 +140,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
         <div className="lm-col">
           <section className="card"><div className="card-h"><b>Log a call</b></div>{canWork ? <LogCall leadId={lead.id} ret={`/leads/${lead.id}`} today={pkToday()} paid={paid} plan={lead.plan_interest} />
-            : <p className="muted">{free ? "Press Acquire to take charge. Calls, meetings and payment proof open then." : `${who(lead.owner_id)} is the lead handler. You can still add a note.`}</p>}</section>
+            : <p className="muted">{lead.stage === "trash" ? "This lead is in Trash. Take it out first." : free ? "Press Acquire to take charge. Calls, meetings and payment proof open then." : `${who(lead.owner_id)} is the lead handler. You can still add a note.`}</p>}</section>
           <section className="card" id="notes">
             <div className="card-h"><div><b>Notes</b><div className="card-s">Everyone on the team sees and adds these.</div></div></div>
             <form action={addNote} className="set-inline">

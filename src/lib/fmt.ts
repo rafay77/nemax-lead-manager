@@ -10,10 +10,11 @@ export const STAGES = [
   { id: "won", label: "Won", tone: "ok" },
   { id: "not_qualified", label: "Not qualified", tone: "" },
   { id: "lost", label: "Lost", tone: "" },
+  { id: "trash", label: "Trash", tone: "" },
 ] as const;
 export type Stage = (typeof STAGES)[number]["id"];
 export const OPEN_STAGES: Stage[] = ["new", "contacted", "follow_up", "qualified", "demo", "proposal"];
-export const CLOSED_STAGES: Stage[] = ["won", "lost", "not_qualified"];
+export const CLOSED_STAGES: Stage[] = ["won", "lost", "not_qualified", "trash"];
 export const stageLabel = (s: string) => STAGES.find((x) => x.id === s)?.label ?? s;
 export const stageTone = (s: string) => STAGES.find((x) => x.id === s)?.tone ?? "";
 

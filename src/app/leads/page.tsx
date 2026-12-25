@@ -18,6 +18,7 @@ const VIEWS = [
   { id: "working", label: "Being worked on" },
   { id: "mine", label: "Mine" },
   { id: "late", label: "Late" },
+  { id: "trash", label: "Trash" },
 ];
 
 export default async function Leads({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -27,7 +28,9 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   const sb = await db();
   let q = sb.from("leads").select("id,name,phone,business_name,city,industry,stage,next_action_at,calls_count,created_at,owner_id,last_result,source,ai_verdict,note_count,last_note,assigned_at,last_contact_at,handler_called", { count: "exact" }).limit(500);
   if (sp.stage) q = q.eq("stage", sp.stage);
-  else if (view !== "all") q = q.in("stage", OPEN_STAGES);
+  else if (view === "all") q = q.neq("stage", "trash");
+  else if (view === "trash") q = q.eq("stage", "trash");
+  else q = q.in("stage", OPEN_STAGES);
   if (view === "late") q = q.lte("next_action_at", new Date(Date.now() - 30 * 60000).toISOString());
   if (view === "idle") q = q.is("owner_id", null);
   if (view === "mine") q = q.eq("owner_id", me.id);
@@ -37,7 +40,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
     const t = sp.q.replace(/[,()%]/g, " ").trim();
     q = q.or(`name.ilike.%${t}%,business_name.ilike.%${t}%,phone.ilike.%${t}%,city.ilike.%${t}%`);
   }
-  q = view === "all" || view === "idle" || sp.stage ? q.order("created_at", { ascending: false }) : q.order("next_action_at", { ascending: true, nullsFirst: false });
+  q = view === "all" || view === "idle" || view === "trash" || sp.stage ? q.order("created_at", { ascending: false }) : q.order("next_action_at", { ascending: true, nullsFirst: false });
   const [{ data: leads, count }, { data: people }, { data: calling }, { data: counts }] = await Promise.all([q, sb.rpc("staff_names"), sb.rpc("on_ai_call_now"), sb.rpc("lead_counts")]);
   const team = (people ?? []) as { id: string; name: string }[], n = (counts ?? {}) as Record<string, number>;
   const onCall = (calling ?? []) as { name: string; business: string | null; at: string; tries: number }[];
@@ -79,7 +82,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
       <div className="lm-list">
         {(leads ?? []).map((l) => {
           const h = handling(l, l.owner_id === me.id ? "You" : name(l.owner_id));
-          const free = !l.owner_id && l.stage !== "won";
+          const free = !l.owner_id && l.stage !== "won" && l.stage !== "trash";
           return (
           <div key={l.id} className={`lm-cardw ${free ? "lm-free" : ""}`}>
           <Link href={`/leads/${l.id}`} className="rowcard lm-row">

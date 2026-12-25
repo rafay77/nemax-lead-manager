@@ -15,6 +15,10 @@ export function Board({ cards: initial }: { cards: Card[] }) {
   const [err, setErr] = useState("");
   const [, start] = useTransition();
   const move = (id: number, stage: string) => {
+    const c = cards.find((x) => x.id === id);
+    if (!c || c.stage === stage) return;
+    if (!c.canMove && stage !== "trash" && c.stage !== "trash") return setErr("Press Acquire first. A free lead can only go to Trash.");
+    setErr("");
     const prev = cards;
     setCards((cs) => cs.map((c) => (c.id === id ? { ...c, stage } : c)));
     start(async () => {
@@ -36,18 +40,18 @@ export function Board({ cards: initial }: { cards: Card[] }) {
               <div className="lm-colb-h"><span className={`lm-dot st-${s.id}`} />{s.label}<span className="muted ml">{col.length}</span></div>
               <div className="lm-colb-b">
                 {col.map((c) => (
-                  <div key={c.id} className="lm-card" draggable={c.canMove} onDragStart={(e) => e.dataTransfer.setData("text/plain", String(c.id))}>
+                  <div key={c.id} className="lm-card" draggable={c.canMove || c.free} onDragStart={(e) => e.dataTransfer.setData("text/plain", String(c.id))}>
                     <Link href={`/leads/${c.id}`} className="lm-card-n">{c.business_name || c.name}</Link>
                     <div className="muted lm-ell">{[c.business_name ? c.name : null, c.city].filter(Boolean).join(" · ")}</div>
                     <div className="lm-card-f">
                       {c.next && <span className={`tag ${c.late ? "tag-warn" : ""}`}>{c.next}</span>}
                       {c.ai && <span className={`tag ${c.ai.tone}`}>AI: {c.ai.label}</span>}
                       {c.handler && <span className={`tag ${c.handler.tone}`}>{c.handler.text}</span>}
-                      {c.canMove && <select aria-label="Move to" value={c.stage} onChange={(e) => move(c.id, e.target.value)} className="lm-card-move">
-                        {STAGES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                      {(c.canMove || c.free) && <select aria-label="Move to" value={c.stage} onChange={(e) => move(c.id, e.target.value)} className="lm-card-move">
+                        {STAGES.filter((x) => c.canMove || c.stage === "trash" || x.id === "trash" || x.id === c.stage).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                       </select>}
                     </div>
-                    {c.free && <Acquire leadId={c.id} ret="/board" />}
+                    {c.free && c.stage !== "trash" && <Acquire leadId={c.id} ret="/board" />}
                     <Notes leadId={c.id} title={c.business_name || c.name} count={c.notes} last={c.note} />
                   </div>
                 ))}

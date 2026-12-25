@@ -18,11 +18,11 @@ export async function GET(req: Request) {
   const card = "id,name,business_name,city,ai_verdict,owner_id";
   const [{ data: leads, error }, { data: given }, { data: again }, { data: meets }] = await Promise.all([
     sb.from("leads").select(`${card},created_at`).gt("created_at", iso(after))
-      .or(`created_by.is.null,created_by.neq.${uid}`).not("stage", "in", "(won,lost,not_qualified)").order("created_at").limit(50),
+      .or(`created_by.is.null,created_by.neq.${uid}`).not("stage", "in", "(won,lost,not_qualified,trash)").order("created_at").limit(50),
     sb.from("activities").select(`id,leads!inner(${card})`).eq("kind", "assign").neq("user_id", uid).eq("leads.owner_id", uid).gt("created_at", iso(after)).order("created_at").limit(50),
     // Known leads who filled the form again: told once their new AI call is over.
     sb.from("leads").select(`${card},last_form_at`).or(`owner_id.is.null,owner_id.eq.${uid}`).gt("ai_called_at", iso(after)).gt("form_count", 1)
-      .gt("last_form_at", iso(now - 2 * 3600_000)).not("stage", "in", "(won,lost,not_qualified)").order("ai_called_at").limit(50),
+      .gt("last_form_at", iso(now - 2 * 3600_000)).not("stage", "in", "(won,lost,not_qualified,trash)").order("ai_called_at").limit(50),
     sb.from("meetings").select("id,lead_id,starts_at,leads(name,business_name)").eq("owner_id", uid).eq("status", "scheduled").gt("starts_at", iso(now - 60_000)).lt("starts_at", iso(now + 10 * 60_000)).limit(10),
   ]);
   if (error) return NextResponse.json({}, { status: 502 });
