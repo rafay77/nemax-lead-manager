@@ -10,7 +10,7 @@ function rules(nonce: string, doc: boolean) {
   const script = doc ? "'unsafe-hashes' 'sha256-MguIPR6qNR8D3B+eAlK+bIRTZe8t3wkOY4B/56Me9FU='" : `'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`;
   return [
     "default-src 'self'", `script-src ${script}`, "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com", `img-src 'self' data: blob: ${db}`, "connect-src 'self'",
+    "font-src 'self' https://fonts.gstatic.com", `img-src 'self' data: blob: ${db}`, "connect-src 'self'", "worker-src 'self'",
     "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
   ].join("; ");
 }

@@ -28,7 +28,7 @@ export default async function Clients() {
     </Link>
   );
   return (
-    <Shell me={me} active="Clients" title={me.role === "admin" ? "Clients" : "My clients"} actions={<Link href="/clients/new" className="btn btn-pri"><Icon name="plus" /> Add client</Link>}>
+    <Shell me={me} active={me.role === "admin" ? "Active clients" : "Clients"} title={me.role === "admin" ? "Clients" : "My clients"} actions={<Link href="/clients/new" className="btn btn-pri"><Icon name="plus" /> Add client</Link>}>
       <div className="stats lm-stats" style={{ ["--cols" as string]: "repeat(3, 1fr)" }}>
         <div className="stat"><div className="stat-k">{me.role === "admin" ? "Clients" : "My clients"}</div><div className="stat-v">{live.length}</div></div>
         {me.role === "admin" ? <div className="stat"><div className="stat-k">Monthly revenue</div><div className="stat-v">{money(mrr)}</div></div>

@@ -106,3 +106,19 @@ export function mins(n: number | null | undefined): string {
   return n < 60 ? `${n} min` : n < 1440 ? `${Math.round(n / 6) / 10} h` : `${Math.round(n / 144) / 10} d`;
 }
 export const cap = (s: string | null) => (s ? s[0].toUpperCase() + s.slice(1) : "");
+
+export const MEET_KINDS: Record<string, string> = { online: "Online", phone: "Phone call", visit: "In person" };
+export const MEET_STATUS: Record<string, { label: string; tone: string }> = {
+  scheduled: { label: "Booked", tone: "tag-ai" }, done: { label: "Done", tone: "tag-ok" }, no_show: { label: "No show", tone: "tag-warn" }, cancelled: { label: "Cancelled", tone: "" },
+};
+// Steps the admin ticks before a client is live. "Contract signed" is added by itself from the contract.
+export const SETUP_STEPS = [
+  { id: "details", label: "Business details collected" }, { id: "number", label: "Number assigned" },
+  { id: "agent", label: "AI agent built" }, { id: "test", label: "Test call done" }, { id: "live", label: "Live" },
+] as const;
+// "YYYY-MM-DDTHH:mm" in Pakistan time, for datetime inputs.
+export function pkInput(iso: string): string {
+  const p = dtf({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
+  const g = (t: string) => p.find((x) => x.type === t)!.value;
+  return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`;
+}

@@ -7,8 +7,8 @@ import { Icon } from "@/components/Icon";
 import { ClientFields } from "@/components/ClientFields";
 import { PaymentFields } from "@/components/PaymentFields";
 import { SubmitButton } from "@/components/SubmitButton";
-import { addPayment, createContract, createInvoice, saveClient } from "@/app/actions";
-import { money, dateOnly, pkToday, CLIENT_STATUS, PAY_STATUS } from "@/lib/fmt";
+import { addPayment, createContract, createInvoice, saveClient, saveService } from "@/app/actions";
+import { money, dateOnly, pkToday, CLIENT_STATUS, PAY_STATUS, SETUP_STEPS } from "@/lib/fmt";
 
 const ST: Record<string, string> = { draft: "", sent: "tag-ai", signed: "tag-ok", paid: "tag-ok", cancelled: "", void: "" };
 
@@ -31,12 +31,13 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
     ["Client ID", c.code], ["Contact", [c.contact_name, c.contact_title].filter(Boolean).join(", ")], ["Phone", c.phone], ["Email", c.email],
     ["Address", [c.address, c.city].filter(Boolean).join(", ")], ["Industry", c.industry], ["NTN", c.ntn], ["Plan", c.plan],
     ["Monthly fee", money(c.monthly_fee, c.currency)], ["Setup fee", money(c.setup_fee, c.currency)], ["Start date", dateOnly(c.start_date)], ["Status", CLIENT_STATUS[c.status]?.label ?? c.status],
+    ["Next payment", dateOnly(c.next_due)], ["Live since", dateOnly(c.live_on)], ["Their AI number", c.service_number],
   ];
   return (
-    <Shell me={me} active="Clients" title={<span className="lm-ell">{c.business_name}</span>}
-      actions={<Link href="/clients" className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
+    <Shell me={me} active={me.role === "admin" ? "Active clients" : "Clients"} title={<span className="lm-ell">{c.business_name}</span>}
+      actions={<Link href={me.role === "admin" && !waiting ? "/accounts" : "/clients"} className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
       {err && <p className="lm-err lm-pad">{err}</p>}
-      {ok && <p className="lm-ok lm-pad">{ok === "client" ? "Payment proof added. They are a client now." : "Payment added."}{me.role === "rep" ? " The admin will confirm the money." : ""}</p>}
+      {ok && <p className="lm-ok lm-pad">{ok === "saved" ? "Saved." : ok === "client" ? "Payment proof added. They are a client now." : "Payment added."}{me.role === "rep" && ok !== "saved" ? " The admin will confirm the money." : ""}</p>}
       <div className="lm-two">
         <div className="lm-col">
           <section className="card">
@@ -55,6 +56,24 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               </dl>
             )}
           </section>
+          {me.role === "admin" && !waiting && (
+            <section className="card" id="service">
+              <div className="card-h"><div><b>Setup and billing</b><div className="card-s">Ticking Live makes the client active.</div></div></div>
+              <form action={saveService} className="lm-form">
+                <input type="hidden" name="client_id" value={c.id} />
+                <div className="lm-steps">
+                  <label className="lm-check"><input type="checkbox" checked={!!contracts?.some((k) => k.status === "signed")} disabled readOnly /> Contract signed <span className="muted">(from Contracts)</span></label>
+                  {SETUP_STEPS.map((x) => <label key={x.id} className="lm-check"><input type="checkbox" name={`step_${x.id}`} defaultChecked={!!c.setup?.[x.id]} /> {x.label}{c.setup?.[x.id] && <span className="muted">{dateOnly(c.setup[x.id])}</span>}</label>)}
+                </div>
+                <div className="lm-grid2">
+                  <label className="lm-field"><span>Their AI number</span><input name="service_number" maxLength={40} defaultValue={c.service_number ?? ""} /></label>
+                  <label className="lm-field"><span>Live since</span><input type="date" name="live_on" defaultValue={c.live_on ?? ""} /></label>
+                  <label className="lm-field"><span>Next payment due</span><input type="date" name="next_due" defaultValue={c.next_due ?? ""} /></label>
+                </div>
+                <div className="set-actions"><SubmitButton>Save</SubmitButton></div>
+              </form>
+            </section>
+          )}
         </div>
         <div className="lm-col">
           <section className={`card ${waiting ? "lm-need" : ""}`} id="pay">

@@ -8,6 +8,9 @@ import { LogCall } from "@/components/LogCall";
 import { LeadFields } from "@/components/LeadFields";
 import { addNote, addPayment, prepareClient, deleteLead, reassign, setStageForm, updateLead } from "@/app/actions";
 import { PaymentFields } from "@/components/PaymentFields";
+import { NoteList } from "@/components/Notes";
+import { MeetingForm, type Meeting } from "@/components/MeetingForm";
+import { MeetingRow } from "@/components/MeetingRow";
 import { SubmitButton } from "@/components/SubmitButton";
 import { STAGES, when, ago, isLate, telHref, waHref, resultLabel, dateOnly, pkToday, verdict } from "@/lib/fmt";
 
@@ -18,12 +21,15 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const sb = await db();
   const { data: lead } = await sb.from("leads").select("*").eq("id", Number(id)).maybeSingle();
   if (!lead) notFound();
-  const [{ data: acts }, { data: people }, { data: client }] = await Promise.all([
+  const [{ data: acts }, { data: people }, { data: client }, { data: meets }, { data: noteRows }] = await Promise.all([
     sb.from("activities").select("*").eq("lead_id", lead.id).order("created_at", { ascending: false }).limit(100),
-    sb.from("profiles").select("id,name,role,active"),
+    me.role === "admin" ? sb.from("profiles").select("id,name,role,active") : sb.rpc("staff_names"),
     sb.from("clients").select("id,code,status,plan,monthly_fee,setup_fee").eq("lead_id", lead.id).maybeSingle(),
+    sb.from("meetings").select("*").eq("lead_id", lead.id).neq("status", "cancelled").order("starts_at", { ascending: false }).limit(20),
+    sb.from("activities").select("id,user_id,note,created_at").eq("lead_id", lead.id).eq("kind", "note").order("created_at", { ascending: false }).limit(100),
   ]);
-  const who = (uid: string | null) => people?.find((p) => p.id === uid)?.name ?? (uid ? "Teammate" : "System");
+  const team = (people ?? []) as { id: string; name: string; role: string; active?: boolean }[];
+  const who = (uid: string | null) => team.find((p) => p.id === uid)?.name ?? (uid ? "Teammate" : "System");
   const ai = verdict(lead.ai_verdict);
   const paid = !!client && client.status !== "awaiting_payment";
   const info: [string, string | null][] = [
@@ -58,6 +64,8 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               <a href={waHref(lead.phone)} target="_blank" rel="noreferrer" className="btn btn-sec btn-icon" title="WhatsApp"><Icon name="wa" /></a>
             </div>
             {lead.ai_summary && <div className="lm-sum"><div className="eyebrow">AI summary</div><p>{lead.ai_summary}</p>{lead.ai_recording?.startsWith("https://") && <a href={lead.ai_recording} target="_blank" rel="noreferrer" className="callcard-link">Play the AI call</a>}</div>}
+            {lead.ai_transcript?.startsWith("https://") && <a href={lead.ai_transcript} target="_blank" rel="noreferrer" className="callcard-link">Read the AI call</a>}
+            {lead.ai_details && <div className="lm-sum lm-sum-plain"><div className="eyebrow">From the AI call</div><p className="lm-pre">{lead.ai_details}</p></div>}
             {lead.form_answer && <div className="lm-sum lm-sum-plain"><div className="eyebrow">Form answer</div><p>{lead.form_answer}</p></div>}
           </section>
 
@@ -107,7 +115,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                 <input type="hidden" name="lead_id" value={lead.id} />
                 <select name="owner_id" defaultValue={lead.owner_id ?? ""} className="lm-select">
                   <option value="">Nobody</option>
-                  {people?.filter((p) => p.role !== "pending" && p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {team.filter((p) => p.role !== "pending" && p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
                 <button className="btn btn-sec">Give to</button>
               </form>
@@ -122,17 +130,29 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
         <div className="lm-col">
           <section className="card"><div className="card-h"><b>Log a call</b></div><LogCall leadId={lead.id} ret={`/leads/${lead.id}`} today={pkToday()} paid={paid} plan={lead.plan_interest} /></section>
-          <section className="card">
-            <div className="card-h"><b>History</b></div>
+          <section className="card" id="notes">
+            <div className="card-h"><div><b>Notes</b><div className="card-s">The rep and the admin both see and add these.</div></div></div>
             <form action={addNote} className="set-inline">
               <input type="hidden" name="lead_id" value={lead.id} />
-              <input name="note" placeholder="Add a note" />
+              <input name="note" placeholder="Add a note" aria-label="Add a note" required maxLength={3000} />
               <button className="btn btn-sec">Add</button>
             </form>
+            <NoteList notes={(noteRows ?? []).map((n) => ({ id: n.id, who: who(n.user_id), admin: team.find((p) => p.id === n.user_id)?.role === "admin", at: when(n.created_at), note: n.note ?? "" }))} />
+          </section>
+          <section className="card" id="meetings">
+            <div className="card-h"><b>Meetings</b></div>
+            <details>
+              <summary className="btn btn-pri"><Icon name="cal" /> Schedule a meeting</summary>
+              <MeetingForm leadId={lead.id} ret={`/leads/${lead.id}`} />
+            </details>
+            {((meets ?? []) as Meeting[]).map((m) => <MeetingRow key={m.id} m={m} ret={`/leads/${lead.id}`} />)}
+          </section>
+          <section className="card">
+            <div className="card-h"><b>History</b></div>
             <ol className="lm-tl">
-              {(acts ?? []).map((a) => (
+              {(acts ?? []).filter((a) => a.kind !== "note").map((a) => (
                 <li key={a.id} className={`k-${a.kind}`}>
-                  <div className="row"><b>{a.kind === "call" ? `Call: ${resultLabel(a.result)}` : a.kind === "note" ? "Note" : a.kind === "stage" ? "Stage changed" : a.kind === "assign" ? "Owner" : a.kind === "payment" ? "Payment" : a.kind === "form" ? "Form" : a.kind === "ai_call" ? `AI call: ${verdict(a.result)?.label ?? "done"}` : "Created"}</b><span className="muted ml">{when(a.created_at)}</span></div>
+                  <div className="row"><b>{a.kind === "call" ? `Call: ${resultLabel(a.result)}` : a.kind === "stage" ? "Stage changed" : a.kind === "assign" ? "Owner" : a.kind === "meeting" ? "Meeting" : a.kind === "payment" ? "Payment" : a.kind === "form" ? "Form" : a.kind === "ai_call" ? `AI call: ${verdict(a.result)?.label ?? "done"}` : "Created"}</b><span className="muted ml">{when(a.created_at)}</span></div>
                   {a.note && <p>{a.note.replace(/\nRecording: \S+/, "")}</p>}
                   <div className="muted">{who(a.user_id)}{a.next_action_at ? ` · next call ${when(a.next_action_at)}` : ""}</div>
                 </li>

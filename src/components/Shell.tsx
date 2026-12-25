@@ -2,21 +2,24 @@ import Link from "next/link";
 import type { Me } from "@/lib/auth";
 import { signOut } from "@/app/actions";
 import { Icon } from "./Icon";
+import { Alerts } from "./Alerts";
 
 // Two different panels: a rep works leads, the admin runs the business.
 const REP = [
   { href: "/queue", icon: "phone", label: "Next call" },
   { href: "/leads", icon: "users", label: "Leads" },
   { href: "/board", icon: "board", label: "Board" },
+  { href: "/meetings", icon: "cal", label: "Meetings" },
   { href: "/clients", icon: "brief", label: "Clients" },
   { href: "/me", icon: "chart", label: "My numbers" },
 ];
 const ADMIN = [
   { href: "/dashboard", icon: "chart", label: "Dashboard" },
-  { href: "/payments", icon: "cash", label: "Payments" },
   { href: "/leads", icon: "users", label: "Leads" },
   { href: "/board", icon: "board", label: "Board" },
-  { href: "/clients", icon: "brief", label: "Clients" },
+  { href: "/meetings", icon: "cal", label: "Meetings" },
+  { href: "/accounts", icon: "brief", label: "Active clients" },
+  { href: "/payments", icon: "cash", label: "Payments" },
   { href: "/team", icon: "hand", label: "Team" },
   { href: "/queue", icon: "phone", label: "Next call" },
 ];
@@ -47,7 +50,7 @@ export function Shell({ me, active, title, actions, children, wide }: {
         <header className="top">
           <h1>{title}</h1>
           {me.role === "admin" ? <span className="pill pill-staff">Admin</span> : <span className="pill">{me.name}</span>}
-          <div className="ml lm-actions">{actions}</div>
+          <div className="ml lm-actions"><Alerts uid={me.id} />{actions}</div>
         </header>
         <div className={wide ? "lm-body lm-wide" : "lm-body"}>{children}</div>
       </main>

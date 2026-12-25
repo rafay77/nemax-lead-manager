@@ -4,6 +4,7 @@ import { db } from "@/lib/supabase";
 import { Shell, StageTag } from "@/components/Shell";
 import { LogCall } from "@/components/LogCall";
 import { Icon } from "@/components/Icon";
+import { Notes } from "@/components/Notes";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { pkToday, verdict, ago, when, isLate, telHref, waHref, OPEN_STAGES, pkDayStart, resultLabel } from "@/lib/fmt";
 
@@ -67,6 +68,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
               <Link href={`/leads/${lead.id}`} className="btn btn-sec btn-icon" title="Open lead"><Icon name="edit" /></Link>
             </div>
             {lead.ai_summary && (<div className="lm-sum"><div className="eyebrow">AI summary</div><p>{lead.ai_summary}</p></div>)}
+            {lead.ai_details && (<div className="lm-sum lm-sum-plain"><div className="eyebrow">From the AI call</div><p className="lm-pre">{lead.ai_details}</p></div>)}
             {lead.form_answer && (<div className="lm-sum lm-sum-plain"><div className="eyebrow">Form answer</div><p>{lead.form_answer}</p></div>)}
             {acts && acts.filter((a) => a.kind === "call" || a.kind === "note").length > 0 && (
               <div className="lm-sum lm-sum-plain">
@@ -76,6 +78,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
                 ))}
               </div>
             )}
+            <Notes key={`n${lead.id}-${lead.note_count}`} leadId={lead.id} title={lead.business_name || lead.name} count={lead.note_count} last={lead.last_note} />
           </section>
           <section className="card">
             <LogCall key={`${lead.id}-${lead.calls_count}`} leadId={lead.id} ret="/queue" today={pkToday()} plan={lead.plan_interest} />

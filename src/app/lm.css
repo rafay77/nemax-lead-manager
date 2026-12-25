@@ -273,3 +273,56 @@
 .lm-qr { align-self: center; border-radius: 16px; background: #fff; border: 1px solid var(--nx-line); }
 .lm-code details summary { cursor: pointer; font-size: 14px; }
 .lm-code code { display: block; padding: 10px 12px; border-radius: 12px; background: rgba(19,21,21,.05); overflow-wrap: anywhere; font-size: 13px; user-select: all; }
+
+/* alerts */
+.lm-alert-on { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(241,138,58,.45); }
+.lm-toasts { position: fixed; right: 20px; top: 20px; z-index: 90; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 40px)); }
+.lm-toast { display: flex; background: #fff; border: 1px solid var(--nx-line); border-left: 4px solid var(--nx-blue); border-radius: 16px; box-shadow: 0 18px 44px rgba(19,21,21,.18); }
+.lm-toast button { font: inherit; background: none; border: 0; cursor: pointer; color: var(--nx-ink); }
+.lm-toast-b { flex: 1; min-width: 0; text-align: left; padding: 12px 4px 12px 14px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.lm-toast-b span { color: var(--nx-muted); font-size: 13px; }
+.lm-toast-x { width: 44px; font-size: 20px !important; color: var(--nx-muted) !important; }
+
+/* notes */
+.lm-pre { white-space: pre-wrap; }
+.lm-cardw { position: relative; }
+.lm-cardw > .rowcard { padding-bottom: 42px; }
+.lm-cardw > .lm-notebtn { position: absolute; left: 14px; right: 14px; bottom: 9px; width: auto; max-width: calc(100% - 28px); margin: 0; }
+.lm-notebtn { display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-height: 28px; margin-top: 8px; padding: 3px 10px; font: inherit; font-size: 12.5px; color: var(--nx-muted); background: transparent; border: 1px dashed rgba(19,21,21,.18); border-radius: 10px; cursor: pointer; text-align: left; }
+.lm-notebtn.has { background: rgba(241,196,58,.12); border: 1px solid rgba(214,170,40,.35); color: var(--nx-ink); }
+.lm-notebtn svg { flex: none; } .lm-notebtn:hover { border-color: rgba(19,21,21,.35); }
+.lm-cardw > .lm-notebtn { right: auto; }
+.lm-dialog { margin: auto; border: 0; padding: 0; border-radius: 24px; width: min(480px, calc(100vw - 28px)); max-height: 84vh; box-shadow: 0 30px 80px rgba(19,21,21,.25); color: var(--nx-ink); }
+.lm-dialog::backdrop { background: rgba(19,21,21,.28); }
+.lm-dialog-b { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; cursor: default; }
+.lm-dialog-b .card-h { margin: 0; align-items: center; }
+.lm-notes { list-style: none; display: flex; flex-direction: column; font-size: 13.5px; margin-top: 10px; }
+.lm-notes li { padding: 10px 0; border-top: 1px solid var(--nx-line-2); } .lm-notes p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lm-oncall { background: var(--ai-bg); border-color: transparent; padding: 12px 16px; font-size: 13.5px; } .lm-oncall summary { cursor: pointer; }
+
+/* meetings */
+.lm-calwrap { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 14px; align-items: start; margin-top: 4px; }
+.lm-cal-h { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; } .lm-cal-h > b { font-size: 17px; min-width: 150px; text-align: center; }
+.lm-flip svg { transform: rotate(180deg); }
+.lm-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--nx-line); border: 1px solid var(--nx-line); border-radius: 16px; overflow: hidden; }
+.lm-cal-d { background: var(--nx-bg-2); font-size: 12px; color: var(--nx-muted); padding: 6px 8px; }
+.lm-cal-c { position: relative; background: #fff; min-height: 96px; padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; }
+.lm-cal-c:hover { background: #fafafb; } .lm-cal-c.out { background: #f7f8f9; } .lm-cal-c.out i { opacity: .45; }
+.lm-cal-c i { font-style: normal; font-size: 12.5px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; }
+.lm-cal-c.today i { background: var(--nx-ink); color: #fff; } .lm-cal-c.on { box-shadow: inset 0 0 0 2px var(--nx-blue); }
+.lm-cal-c em { display: none; }
+.lm-cal-m { background: var(--ai-bg); color: var(--ai); border-radius: 7px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+.lm-cal-m b { font-weight: 600; } .lm-cal-m.s-done { background: var(--ok-bg); color: var(--ok); } .lm-cal-m.s-no_show { background: var(--warn-bg); color: var(--warn); }
+.lm-cal-more { font-size: 11.5px; padding-left: 6px; }
+.lm-meet { padding: 12px 0; border-top: 1px solid var(--nx-line-2); font-size: 13.5px; display: flex; flex-direction: column; gap: 3px; min-width: 0; } .lm-meet .row { display: flex; justify-content: space-between; gap: 8px; }
+.card-h + .lm-meet { border-top: 0; padding-top: 0; }
+.lm-meet-a { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .lm-meet-a details[open] { flex-basis: 100%; } .lm-sm { height: 34px; padding: 0 12px; font-size: 13px; }
+
+/* active clients */
+.lm-prog { width: 90px; height: 7px; border-radius: 5px; background: var(--nx-fill); overflow: hidden; } .lm-prog i { display: block; height: 100%; border-radius: 5px; background: var(--nx-live); }
+.lm-table td .lm-tag0 { margin-left: 0; } .lm-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) {
+  .lm-calwrap { grid-template-columns: minmax(0, 1fr); } .lm-cal-c { min-height: 50px; align-items: center; } .lm-cal-m, .lm-cal-more { display: none; }
+  .lm-cal-c em { display: block; font-style: normal; font-size: 11px; font-weight: 600; background: var(--ai-bg); color: var(--ai); border-radius: 8px; padding: 0 7px; }
+  .lm-steps { grid-template-columns: minmax(0, 1fr); }
+}

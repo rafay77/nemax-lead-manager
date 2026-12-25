@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/supabase";
 import { requireAdmin, requireStaff } from "@/lib/auth";
 import { createHash, randomUUID } from "node:crypto";
-import { RESULTS, PLANS, PAY_METHODS, OPEN_STAGES } from "@/lib/fmt";
+import { RESULTS, PLANS, PAY_METHODS, OPEN_STAGES, SETUP_STEPS, pkToday, when } from "@/lib/fmt";
+import type { Note } from "@/components/Notes";
 
 const s = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -87,6 +88,79 @@ export async function addNote(f: FormData) {
     if (error) back(`/leads/${id}`, error.message);
   }
   redirect(`/leads/${id}`);
+}
+
+// Notes from a lead card, without leaving the page.
+export async function getNotes(leadId: number): Promise<Note[] | { err: string }> {
+  await requireStaff();
+  const sb = await db();
+  const [{ data, error }, { data: people }] = await Promise.all([
+    sb.from("activities").select("id,user_id,note,created_at").eq("lead_id", leadId).eq("kind", "note").order("created_at", { ascending: false }).limit(100),
+    sb.rpc("staff_names"),
+  ]);
+  if (error) return { err: "The notes did not load" };
+  return (data ?? []).map((n) => {
+    const p = (people as { id: string; name: string; role: string }[] | null)?.find((x) => x.id === n.user_id);
+    return { id: n.id, who: p?.name || "Someone", admin: p?.role === "admin", at: when(n.created_at), note: n.note ?? "" };
+  });
+}
+
+export async function addNoteTo(leadId: number, note: string): Promise<Note[] | { err: string }> {
+  const me = await requireStaff();
+  const text = note.trim().slice(0, 3000);
+  if (!text) return { err: "Write something first" };
+  const sb = await db();
+  const { error } = await sb.from("activities").insert({ lead_id: leadId, user_id: me.id, kind: "note", note: text });
+  if (error) return { err: "The note was not saved. Try again" };
+  return getNotes(leadId);
+}
+
+// ---- meetings ------------------------------------------------------------------
+
+const inApp = (path: string, other: string) => (/^\/(?!\/)/.test(path) ? path : other);
+
+export async function bookMeeting(f: FormData) {
+  await requireStaff();
+  const sb = await db();
+  const lead = Number(s(f, "lead_id"));
+  const ret = inApp(s(f, "return"), `/leads/${lead}`);
+  const { error } = await sb.rpc("book_meeting", {
+    p_lead: lead, p_at: pkTime(s(f, "at")), p_minutes: Number(s(f, "minutes")) || 30, p_kind: s(f, "kind") || "online", p_place: s(f, "place"), p_note: s(f, "note"),
+    p_id: Number(s(f, "meeting_id")) || null,
+  });
+  if (error) back(ret, error.message);
+  revalidatePath("/", "layout");
+  redirect(ret);
+}
+
+export async function setMeeting(f: FormData) {
+  await requireStaff();
+  const sb = await db();
+  const ret = inApp(s(f, "return"), "/meetings");
+  const { error } = await sb.rpc("set_meeting", { p_id: Number(s(f, "meeting_id")), p_status: s(f, "status") });
+  if (error) back(ret, error.message);
+  revalidatePath("/", "layout");
+  redirect(ret);
+}
+
+// ---- active clients (admin) ------------------------------------------------------
+
+export async function saveService(f: FormData) {
+  await requireAdmin();
+  const sb = await db();
+  const id = Number(s(f, "client_id"));
+  const { data: c } = await sb.from("clients").select("setup,status,live_on").eq("id", id).single();
+  if (!c) back("/accounts", "Client not found");
+  const old = (c!.setup ?? {}) as Record<string, string>;
+  const setup = Object.fromEntries(SETUP_STEPS.filter((x) => f.has(`step_${x.id}`)).map((x) => [x.id, old[x.id] ?? pkToday()]));
+  const live = !!setup.live && !old.live;
+  const { error } = await sb.from("clients").update({
+    setup, service_number: orNull(s(f, "service_number")), next_due: orNull(s(f, "next_due")),
+    live_on: orNull(s(f, "live_on")) ?? (live ? pkToday() : null), ...(live && c!.status === "onboarding" ? { status: "active" } : {}),
+  }).eq("id", id);
+  if (error) back(`/clients/${id}`, error.message);
+  revalidatePath("/", "layout");
+  redirect(`/clients/${id}?ok=saved`);
 }
 
 const LEAD_FIELDS = ["name", "phone", "email", "business_name", "industry", "city", "address", "website", "source", "campaign", "form_answer", "ai_summary", "plan_interest", "notes"];
