@@ -101,7 +101,7 @@ export async function getNotes(leadId: number): Promise<Note[] | { err: string }
   if (error) return { err: "The notes did not load" };
   return (data ?? []).map((n) => {
     const p = (people as { id: string; name: string; role: string }[] | null)?.find((x) => x.id === n.user_id);
-    return { id: n.id, who: p?.name || "Someone", admin: p?.role === "admin", at: when(n.created_at), note: n.note ?? "" };
+    return { id: n.id, who: p?.name || (n.user_id ? "Someone" : "From the lead sheet"), admin: p?.role === "admin", at: when(n.created_at), note: n.note ?? "" };
   });
 }
 

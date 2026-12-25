@@ -137,7 +137,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               <input name="note" placeholder="Add a note" aria-label="Add a note" required maxLength={3000} />
               <button className="btn btn-sec">Add</button>
             </form>
-            <NoteList notes={(noteRows ?? []).map((n) => ({ id: n.id, who: who(n.user_id), admin: team.find((p) => p.id === n.user_id)?.role === "admin", at: when(n.created_at), note: n.note ?? "" }))} />
+            <NoteList notes={(noteRows ?? []).map((n) => ({ id: n.id, who: n.user_id ? who(n.user_id) : "From the lead sheet", admin: team.find((p) => p.id === n.user_id)?.role === "admin", at: when(n.created_at), note: n.note ?? "" }))} />
           </section>
           <section className="card" id="meetings">
             <div className="card-h"><b>Meetings</b></div>
