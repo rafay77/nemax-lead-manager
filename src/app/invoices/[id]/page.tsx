@@ -27,7 +27,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     <form action={setInvoiceStatus}><input type="hidden" name="invoice_id" value={inv.id} /><input type="hidden" name="status" value={s} /><button className="btn btn-sec" disabled={inv.status === s}>{label}</button></form>
   );
   return (
-    <Shell me={me} active="Clients" title={inv.number}
+    <Shell me={me} active={me.role === "admin" ? "Active clients" : "Leads"} title={inv.number}
       actions={<Link href={`/clients/${c.id}`} className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
       {err && <p className="lm-err lm-pad">{err}</p>}
       <div className="lm-doc-bar no-print">

@@ -10,7 +10,6 @@ const REP = [
   { href: "/leads", icon: "users", label: "Leads" },
   { href: "/board", icon: "board", label: "Board" },
   { href: "/meetings", icon: "cal", label: "Meetings" },
-  { href: "/clients", icon: "brief", label: "Clients" },
   { href: "/me", icon: "chart", label: "My numbers" },
 ];
 const ADMIN = [
@@ -28,7 +27,6 @@ export function Shell({ me, active, title, actions, children, wide }: {
   me: Me; active: string; title: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; wide?: boolean;
 }) {
   const items = me.role === "admin" ? ADMIN : REP;
-  const initials = me.name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
   return (
     <div className="app">
       <nav className="rail" aria-label="Main">
@@ -43,7 +41,7 @@ export function Shell({ me, active, title, actions, children, wide }: {
           <Link href="/settings" className={active === "Settings" ? "on" : ""} title="Settings" aria-label="Settings"><Icon name="gear" /></Link>
         )}
         <form action={signOut}>
-          <button className="rail-me" title={`${me.name}: sign out`}>{initials}</button>
+          <button className="rail-out" title="Log out" aria-label="Log out"><Icon name="logout" /></button>
         </form>
       </nav>
       <main className="main lm-main">

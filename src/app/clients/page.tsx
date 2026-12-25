@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireStaff } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
@@ -8,7 +8,7 @@ import { money, dateOnly, CLIENT_STATUS } from "@/lib/fmt";
 export const metadata = { title: "Clients" };
 
 export default async function Clients() {
-  const me = await requireStaff();
+  const me = await requireAdmin();
   const sb = await db();
   const [{ data: clients }, { data: unpaid }] = await Promise.all([
     sb.from("clients").select("id,code,business_name,contact_name,city,plan,monthly_fee,currency,status,start_date").order("created_at", { ascending: false }),
@@ -28,11 +28,10 @@ export default async function Clients() {
     </Link>
   );
   return (
-    <Shell me={me} active={me.role === "admin" ? "Active clients" : "Clients"} title={me.role === "admin" ? "Clients" : "My clients"} actions={<Link href="/clients/new" className="btn btn-pri"><Icon name="plus" /> Add client</Link>}>
+    <Shell me={me} active="Active clients" title="Clients" actions={<Link href="/clients/new" className="btn btn-pri"><Icon name="plus" /> Add client</Link>}>
       <div className="stats lm-stats" style={{ ["--cols" as string]: "repeat(3, 1fr)" }}>
-        <div className="stat"><div className="stat-k">{me.role === "admin" ? "Clients" : "My clients"}</div><div className="stat-v">{live.length}</div></div>
-        {me.role === "admin" ? <div className="stat"><div className="stat-k">Monthly revenue</div><div className="stat-v">{money(mrr)}</div></div>
-          : <div className="stat"><div className="stat-k">Waiting for payment</div><div className="stat-v">{waiting.length}</div></div>}
+        <div className="stat"><div className="stat-k">Clients</div><div className="stat-v">{live.length}</div></div>
+        <div className="stat"><div className="stat-k">Monthly revenue</div><div className="stat-v">{money(mrr)}</div></div>
         <div className="stat"><div className="stat-k">Invoices sent, not paid</div><div className="stat-v">{money(due)}</div></div>
       </div>
       {waiting.length > 0 && <><div className="eyebrow lm-sec">Waiting for payment</div><div className="lm-list">{waiting.map(row)}</div><div className="eyebrow lm-sec">Clients</div></>}

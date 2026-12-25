@@ -34,8 +34,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
     ["Next payment", dateOnly(c.next_due)], ["Live since", dateOnly(c.live_on)], ["Their AI number", c.service_number],
   ];
   return (
-    <Shell me={me} active={me.role === "admin" ? "Active clients" : "Clients"} title={<span className="lm-ell">{c.business_name}</span>}
-      actions={<Link href={me.role === "admin" && !waiting ? "/accounts" : "/clients"} className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
+    <Shell me={me} active={me.role === "admin" ? "Active clients" : "Leads"} title={<span className="lm-ell">{c.business_name}</span>}
+      actions={<Link href={me.role !== "admin" ? (c.lead_id ? `/leads/${c.lead_id}` : "/leads") : waiting ? "/clients" : "/accounts"} className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
       {err && <p className="lm-err lm-pad">{err}</p>}
       {ok && <p className="lm-ok lm-pad">{ok === "saved" ? "Saved." : ok === "client" ? "Payment proof added. They are a client now." : "Payment added."}{me.role === "rep" && ok !== "saved" ? " The admin will confirm the money." : ""}</p>}
       <div className="lm-two">

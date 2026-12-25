@@ -7,7 +7,6 @@ import { codeIsFresh } from "./session";
 export type Role = "admin" | "rep" | "pending";
 export type Me = { id: string; name: string; email: string | null; role: Role };
 
-
 export const getMe = cache(async (): Promise<Me | null> => {
   const sb = await db();
   const { data: auth } = await sb.auth.getClaims();
@@ -16,7 +15,8 @@ export const getMe = cache(async (): Promise<Me | null> => {
   const coded = codeIsFresh(auth.claims);
   const email = (auth.claims.email as string | undefined) ?? null;
   const { data } = await sb.from("profiles").select("id,name,email,role,active").eq("id", uid).maybeSingle();
-  if (data?.active && data.role !== "rep" && !coded) redirect("/login/code");
+  // No code in this sign-in: only a browser remembered by the database gets past.
+  if (data?.active && data.role !== "rep" && !coded && !(await sb.rpc("me_role")).data) redirect("/login/code");
   if (!data || !data.active) return { id: uid, name: email ?? "", email, role: "pending" };
   return { id: data.id, name: data.name, email: data.email, role: data.role };
 });

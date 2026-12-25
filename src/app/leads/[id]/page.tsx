@@ -35,7 +35,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const info: [string, string | null][] = [
     ["Phone", lead.phone], ["Email", lead.email], ["Business", lead.business_name], ["Industry", lead.industry], ["City", lead.city],
     ["Address", lead.address], ["Website", lead.website], ["Plan interest", lead.plan_interest], ["Source", lead.source],
-    ...(me.role === "admin" ? [["Campaign", lead.campaign], ["Ad set", lead.ad_set], ["Ad", lead.ad]] as [string, string | null][] : []), ["Forms sent", lead.form_count > 1 ? String(lead.form_count) : null], ["Owner", who(lead.owner_id)], ["Added", `${dateOnly(lead.created_at)} (${ago(lead.created_at)})`],
+    ...(me.role === "admin" ? [["Campaign", lead.campaign], ["Ad set", lead.ad_set], ["Ad", lead.ad]] as [string, string | null][] : []), ["Forms sent", lead.form_count > 1 ? String(lead.form_count) : null], ["Lead handler", who(lead.owner_id)], ["Added", `${dateOnly(lead.created_at)} (${ago(lead.created_at)})`],
     ["Calls", String(lead.calls_count)], ["Last result", resultLabel(lead.last_result)], ["Lost reason", lead.lost_reason],
   ];
 
@@ -104,7 +104,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           </section>
 
           <section className="card">
-            <div className="card-h"><b>Stage and owner</b></div>
+            <div className="card-h"><b>Stage and lead handler</b></div>
             <form action={setStageForm} className="set-inline">
               <input type="hidden" name="lead_id" value={lead.id} />
               <select name="stage" defaultValue={lead.stage} className="lm-select">{STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
@@ -152,7 +152,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <ol className="lm-tl">
               {(acts ?? []).filter((a) => a.kind !== "note").map((a) => (
                 <li key={a.id} className={`k-${a.kind}`}>
-                  <div className="row"><b>{a.kind === "call" ? `Call: ${resultLabel(a.result)}` : a.kind === "stage" ? "Stage changed" : a.kind === "assign" ? "Owner" : a.kind === "meeting" ? "Meeting" : a.kind === "payment" ? "Payment" : a.kind === "form" ? "Form" : a.kind === "ai_call" ? `AI call: ${verdict(a.result)?.label ?? "done"}` : "Created"}</b><span className="muted ml">{when(a.created_at)}</span></div>
+                  <div className="row"><b>{a.kind === "call" ? `Call: ${resultLabel(a.result)}` : a.kind === "stage" ? "Stage changed" : a.kind === "assign" ? "Lead handler" : a.kind === "meeting" ? "Meeting" : a.kind === "payment" ? "Payment" : a.kind === "form" ? "Form" : a.kind === "ai_call" ? `AI call: ${verdict(a.result)?.label ?? "done"}` : "Created"}</b><span className="muted ml">{when(a.created_at)}</span></div>
                   {a.note && <p>{a.note.replace(/\nRecording: \S+/, "")}</p>}
                   <div className="muted">{who(a.user_id)}{a.next_action_at ? ` · next call ${when(a.next_action_at)}` : ""}</div>
                 </li>

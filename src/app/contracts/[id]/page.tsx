@@ -23,7 +23,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
     <form action={saveContract}><input type="hidden" name="contract_id" value={k.id} /><input type="hidden" name="status" value={s} /><button className="btn btn-sec" disabled={k.status === s}>{label}</button></form>
   );
   return (
-    <Shell me={me} active="Clients" title={k.number}
+    <Shell me={me} active={me.role === "admin" ? "Active clients" : "Leads"} title={k.number}
       actions={<Link href={`/clients/${client.id}`} className="btn btn-sec btn-icon" title="Back"><Icon name="back" /></Link>}>
       {err && <p className="lm-err lm-pad">{err}</p>}
       <div className="lm-doc-bar no-print">

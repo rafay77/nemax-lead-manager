@@ -12,7 +12,7 @@ export default async function Code() {
   if (!data?.claims?.sub) redirect("/login");
   if (codeIsFresh(data.claims)) redirect("/");
   const { data: p } = await sb.from("profiles").select("role").eq("id", data.claims.sub).maybeSingle();
-  if (p?.role === "rep") redirect("/"); // only the admin needs a code
+  if (p?.role === "rep" || (await sb.rpc("me_role")).data) redirect("/"); // reps and remembered browsers need no code
   const { data: f, error } = await sb.auth.mfa.listFactors();
   return (
     <div className="login">

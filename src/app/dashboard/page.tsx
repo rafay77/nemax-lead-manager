@@ -62,7 +62,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     { n: k.pending_n, text: `payment${k.pending_n === 1 ? "" : "s"} to check, ${money(k.pending_sum)}`, href: "/payments" },
     { n: k.uncalled, text: `new lead${k.uncalled === 1 ? "" : "s"} never called`, href: "/leads?stage=new" },
     { n: k.late, text: `call${k.late === 1 ? "" : "s"} more than 30 min late`, href: "/leads?view=late" },
-    { n: k.unowned, text: `lead${k.unowned === 1 ? "" : "s"} with no owner`, href: "/leads?owner=none" },
+    { n: k.unowned, text: `lead${k.unowned === 1 ? "" : "s"} with no lead handler`, href: "/leads?owner=none" },
   ].filter((t) => t.n > 0);
   const reps = D.reps;
 

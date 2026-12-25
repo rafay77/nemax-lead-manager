@@ -1,9 +1,11 @@
 "use server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/supabase";
 import { requireAdmin, requireStaff } from "@/lib/auth";
-import { createHash, randomUUID } from "node:crypto";
+import { BROWSER_KEY, CODE_DAYS, COOKIE } from "@/lib/session";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { RESULTS, PLANS, PAY_METHODS, OPEN_STAGES, SETUP_STEPS, pkToday, when } from "@/lib/fmt";
 import type { Note } from "@/components/Notes";
 
@@ -21,6 +23,8 @@ export async function signIn(f: FormData) {
   const sb = await db();
   const { error } = await sb.auth.signInWithPassword({ email: s(f, "email").toLowerCase(), password: s(f, "password") });
   if (error) back("/login", error.status === 429 ? "Too many tries. Wait a few minutes." : "Wrong email or password");
+  const key = (await cookies()).get(BROWSER_KEY)?.value;
+  if (key) await sb.rpc("open_remembered", { p_key: key }); // if this fails, the code page asks as usual
   redirect("/");
 }
 
@@ -40,12 +44,15 @@ export async function checkCode(factorId: string, code: string): Promise<{ err: 
   const sb = await db();
   const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\D/g, "") });
   if (error) return { err: error.status === 429 ? "Too many tries. Wait a few minutes." : "That code did not work. Type the newest one." };
+  const key = randomBytes(32).toString("hex");
+  const { data: kept } = await sb.rpc("remember_browser", { p_key: key });
+  if (kept) (await cookies()).set(BROWSER_KEY, key, { ...COOKIE, maxAge: CODE_DAYS * 86400 });
   redirect("/");
 }
 
 export async function signOut() {
   const sb = await db();
-  await sb.auth.signOut();
+  await sb.auth.signOut({ scope: "local" }); // this browser only
   redirect("/login");
 }
 
