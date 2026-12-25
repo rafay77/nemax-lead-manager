@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { COOKIE, codeIsFresh } from "@/lib/session";
+import { COOKIE, signInIsFresh } from "@/lib/session";
 
 // What a page may load and run. Scripts need this request's one-time nonce, so injected code does not run.
 function rules(nonce: string, doc: boolean) {
@@ -15,7 +15,7 @@ function rules(nonce: string, doc: boolean) {
   ].join("; ");
 }
 
-// Keeps the sign-in fresh, sends anyone not signed in to /login and anyone without a recent phone code to /login/code.
+// Keeps the sign-in fresh and sends anyone without a recent one to /login. The admin's phone code is checked in lib/auth and in the database.
 export async function proxy(req: NextRequest) {
   const p = req.nextUrl.pathname;
   const csp = rules(btoa(crypto.randomUUID()), /^\/(contracts|invoices)\/\d+\/doc$/.test(p));
@@ -35,8 +35,8 @@ export async function proxy(req: NextRequest) {
   const { data } = await sb.auth.getClaims();
   const user = data?.claims?.sub;
   const open = p === "/login" || p === "/login/code" || p.startsWith("/api/cron") || p === "/api/intake";
-  if (!open && (!user || !codeIsFresh(data?.claims))) {
-    const go = NextResponse.redirect(new URL(user ? "/login/code" : "/login", req.url));
+  if (!open && (!user || !signInIsFresh(data?.claims))) {
+    const go = NextResponse.redirect(new URL(user ? "/login?e=again" : "/login", req.url));
     res.cookies.getAll().forEach((c) => go.cookies.set(c));
     return go;
   }

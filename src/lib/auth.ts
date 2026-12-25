@@ -13,9 +13,10 @@ export const getMe = cache(async (): Promise<Me | null> => {
   const { data: auth } = await sb.auth.getClaims();
   const uid = auth?.claims?.sub;
   if (!uid) return null;
-  if (!codeIsFresh(auth.claims)) redirect("/login/code");
+  const coded = codeIsFresh(auth.claims);
   const email = (auth.claims.email as string | undefined) ?? null;
   const { data } = await sb.from("profiles").select("id,name,email,role,active").eq("id", uid).maybeSingle();
+  if (data?.active && data.role !== "rep" && !coded) redirect("/login/code");
   if (!data || !data.active) return { id: uid, name: email ?? "", email, role: "pending" };
   return { id: data.id, name: data.name, email: data.email, role: data.role };
 });

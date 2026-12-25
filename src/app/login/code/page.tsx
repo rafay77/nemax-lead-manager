@@ -11,6 +11,8 @@ export default async function Code() {
   const { data } = await sb.auth.getClaims();
   if (!data?.claims?.sub) redirect("/login");
   if (codeIsFresh(data.claims)) redirect("/");
+  const { data: p } = await sb.from("profiles").select("role").eq("id", data.claims.sub).maybeSingle();
+  if (p?.role === "rep") redirect("/"); // only the admin needs a code
   const { data: f, error } = await sb.auth.mfa.listFactors();
   return (
     <div className="login">

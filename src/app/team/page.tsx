@@ -13,7 +13,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
   return (
     <Shell me={me} active="Team" title="Team">
       {err && <p className="lm-err lm-pad">{err}</p>}
-      {ok && <p className="lm-ok lm-pad">{ok === "added" ? "Login created. Send the email and password to the rep. They link their phone at the first sign-in." : ok === "phone" ? "Phone unlinked and signed out. They link a phone again at the next sign-in." : "Saved."}</p>}
+      {ok && <p className="lm-ok lm-pad">{ok === "added" ? "Login created. Send the email and password to the rep. Reps need only these. An admin also links a phone at the first sign-in." : ok === "phone" ? "Phone unlinked and signed out. They link a phone again at the next sign-in." : "Saved."}</p>}
       <div className="settings lm-settings">
         <section className="card">
           <h3>Add a sales rep</h3>
@@ -48,7 +48,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
                 )}
                 <input name="password" placeholder="New password" minLength={12} className="lm-pw" />
                 <button className="btn btn-sec">Save</button>
-                {p.id !== me.id && <button className="btn btn-sec" formAction={resetPhone} formNoValidate>Lost phone</button>}
+                {p.id !== me.id && p.role === "admin" && <button className="btn btn-sec" formAction={resetPhone} formNoValidate>Lost phone</button>}
               </form>
             ))}
           </div>

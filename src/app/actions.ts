@@ -21,7 +21,7 @@ export async function signIn(f: FormData) {
   const sb = await db();
   const { error } = await sb.auth.signInWithPassword({ email: s(f, "email").toLowerCase(), password: s(f, "password") });
   if (error) back("/login", error.status === 429 ? "Too many tries. Wait a few minutes." : "Wrong email or password");
-  redirect("/login/code");
+  redirect("/");
 }
 
 // First sign-in: a new secret for the authenticator app. Half-finished setups are cleared first.
